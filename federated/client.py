@@ -1,0 +1,141 @@
+"""
+Federated Learning - Client module.
+
+Simulates a federated client that holds local product data
+and trains a local matching model. Raw data never leaves the client.
+Only model updates are shared with the server.
+"""
+
+import torch
+import torch.nn as nn
+import torch.optim as optim
+from torch.utils.data import DataLoader, TensorDataset
+import numpy as np
+import copy
+from typing import Dict, Tuple, Optional
+
+
+class FederatedClient:
+    """
+    Simulates a federated client for one e-commerce platform.
+
+    Each client:
+    - Holds its own local product data (embeddings + pairs)
+    - Trains a local copy of the fusion/matching model
+    - Returns model state_dict (NOT raw data) to the server
+    """
+
+    def __init__(
+        self,
+        client_id: str,
+        platform: str,
+        text_embeddings: np.ndarray,
+        image_embeddings: np.ndarray,
+        graph_embeddings: np.ndarray,
+        pair_indices_left: np.ndarray,
+        pair_indices_right: np.ndarray,
+        pair_labels: np.ndarray,
+        learning_rate: float = 0.001,
+        batch_size: int = 32,
+    ):
+        """
+        Args:
+            client_id: Unique identifier for this client
+            platform: Platform name (e.g., "amazon", "google_1")
+            text_embeddings: Local text embeddings
+            image_embeddings: Local image embeddings
+            graph_embeddings: Local graph embeddings
+            pair_indices_left: Indices into embeddings for left products in pairs
+            pair_indices_right: Indices into embeddings for right products in pairs
+            pair_labels: Labels (0/1) for pairs
+            learning_rate: Learning rate for local training
+            batch_size: Batch size for local training
+        """
+        self.client_id = client_id
+        self.platform = platform
+        self.learning_rate = learning_rate
+        self.batch_size = batch_size
+
+        # Store embeddings as tensors
+        self.text_embeddings = torch.tensor(text_embeddings, dtype=torch.float32)
+        self.image_embeddings = torch.tensor(image_embeddings, dtype=torch.float32)
+        self.graph_embeddings = torch.tensor(graph_embeddings, dtype=torch.float32)
+
+        # Create pair dataset
+        self.pair_indices_left = pair_indices_left
+        self.pair_indices_right = pair_indices_right
+        self.pair_labels = torch.tensor(pair_labels, dtype=torch.float32)
+
+        self.n_products = len(text_embeddings)
+        self.n_pairs = len(pair_labels)
+
+    def train_local(
+        self,
+        model: nn.Module,
+        epochs: int = 3,
+    ) -> Tuple[Dict, float]:
+        """
+        Train the model locally on this client's data.
+
+        IMPORTANT: This is where the federated learning concept applies.
+        Raw product data stays local. Only the trained model weights
+        are returned to the server for aggregation.
+
+        Args:
+            model: The global model to fine-tune locally
+            epochs: Number of local training epochs
+
+        Returns:
+            Tuple of (model state_dict, average loss)
+        """
+        # Create a local copy of the model
+        local_model = copy.deepcopy(model)
+        local_model.train()
+
+        optimizer = optim.Adam(local_model.parameters(), lr=self.learning_rate)
+        criterion = nn.BCEWithLogitsLoss()
+
+        total_loss = 0
+        n_batches = 0
+
+        for epoch in range(epochs):
+            # Shuffle pairs
+            perm = np.random.permutation(self.n_pairs)
+
+            for i in range(0, self.n_pairs, self.batch_size):
+                batch_idx = perm[i : i + self.batch_size]
+
+                left_idx = self.pair_indices_left[batch_idx]
+                right_idx = self.pair_indices_right[batch_idx]
+
+                # Get embeddings for pairs
+                text_a = self.text_embeddings[left_idx]
+                image_a = self.image_embeddings[left_idx]
+                graph_a = self.graph_embeddings[left_idx]
+
+                text_b = self.text_embeddings[right_idx]
+                image_b = self.image_embeddings[right_idx]
+                graph_b = self.graph_embeddings[right_idx]
+
+                labels = self.pair_labels[batch_idx].unsqueeze(1)
+
+                # Forward pass
+                optimizer.zero_grad()
+                logits = local_model(text_a, image_a, graph_a, text_b, image_b, graph_b)
+                loss = criterion(logits, labels)
+
+                # Backward pass
+                loss.backward()
+                optimizer.step()
+
+                total_loss += loss.item()
+                n_batches += 1
+
+        avg_loss = total_loss / max(n_batches, 1)
+        return local_model.state_dict(), avg_loss
+
+    def __repr__(self):
+        return (
+            f"FederatedClient(id={self.client_id}, platform={self.platform}, "
+            f"products={self.n_products}, pairs={self.n_pairs})"
+        )

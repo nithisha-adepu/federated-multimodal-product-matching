@@ -1,0 +1,62 @@
+# ==============================================================================
+# Federated Multimodal Product Matching - Configuration
+# ==============================================================================
+
+# --- Dataset ---
+dataset:
+  name: "amazon-google"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  images_dir: "data/images"
+  download_url: "http://pages.cs.wisc.edu/~anhai/data1/deepmatcher_data/Structured/Amazon-Google/amazon_google_exp_data.zip"
+
+# --- Models ---
+models:
+  text_encoder:
+    name: "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dim: 384
+  image_encoder:
+    name: "ViT-B-32"
+    pretrained: "openai"
+    embedding_dim: 512
+  graph_encoder:
+    feature_dim: 8  # Number of graph features per product
+  common_dim: 128   # Shared projection dimension for all modalities
+
+# --- Fusion ---
+fusion:
+  text_weight: 0.5
+  image_weight: 0.3
+  graph_weight: 0.2
+
+# --- Matching ---
+matching:
+  threshold: 0.80
+  top_k: 10
+
+# --- Blocking ---
+blocking:
+  method: "title_tokens"
+  n_tokens: 3
+
+# --- Federated Learning ---
+federated:
+  num_clients: 3
+  num_rounds: 5
+  local_epochs: 3
+  learning_rate: 0.001
+  batch_size: 32
+
+# --- Artifacts ---
+artifacts:
+  embeddings_dir: "artifacts/embeddings"
+  models_dir: "artifacts/models"
+  results_dir: "artifacts/results"
+
+# --- Evaluation ---
+evaluation:
+  modalities:
+    - "text_only"
+    - "image_only"
+    - "text_image"
+    - "text_image_graph"

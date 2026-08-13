@@ -1,0 +1,25 @@
+# Core dependencies
+numpy>=2.0
+pandas>=2.0
+scikit-learn>=1.4
+torch>=2.0
+torchvision>=0.15
+Pillow>=10.0
+matplotlib>=3.8
+networkx>=3.0
+
+# NLP / Embeddings
+sentence-transformers>=3.0
+transformers>=4.40
+open-clip-torch>=2.24
+
+# Dashboard
+streamlit>=1.35
+plotly>=5.20
+
+# Configuration
+pyyaml>=6.0
+
+# Utilities
+tqdm>=4.60
+requests>=2.31
