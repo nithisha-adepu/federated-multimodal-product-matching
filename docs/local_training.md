@@ -65,3 +65,47 @@ that, the contiguous stores are fairly similar, so there is little client
 drift for FedProx to correct.
 
 If you try it, keep `mu` at 0.01 or below.
+
+## Class balancing (`balance_classes`)
+
+### What
+
+Only about 1 in 10 labelled pairs is a match, so a model can score well by
+leaning towards "no match". With `balance_classes: true` each client weights
+its matching pairs by
+
+```
+weight = number of non-matches / number of matches   (its own training pairs)
+```
+
+so both classes add up to the same total weight in the loss. Each client
+computes its own weight from its own labels; nothing is shared.
+
+### Code
+
+- `positive_class_weight(labels)` returns the weight, or `None` (no
+  weighting) if a client has only one class.
+- The client passes it to `BCEWithLogitsLoss(pos_weight=...)`.
+- `client_settings(config)` passes `balance_classes` to every client.
+
+```yaml
+federated:
+  balance_classes: false
+```
+
+### Results
+
+Owner-split FedAvg, 3 contiguous stores, test set, seeds 0/1/2:
+
+| `balance_classes` | F1 per seed | F1 | Precision | Recall | ROC-AUC |
+|---|---|---|---|---|---|
+| false | 0.634 / 0.627 / 0.589 | 0.617 | **0.664** | 0.580 | 0.938 |
+| true | 0.625 / 0.630 / 0.613 | 0.623 | 0.499 | **0.829** | 0.940 |
+
+F1 is about the same, but the trade-off moves a lot: balancing finds 83% of
+the true matches instead of 58%, at the cost of more false matches.
+
+**Off by default**, because F1 doesn't clearly improve. Turn it on when
+missing a match is worse than flagging a wrong one. Tuning the decision
+threshold on the validation set (planned change 10) can then pick the best
+point between the two.

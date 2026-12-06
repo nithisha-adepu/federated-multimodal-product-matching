@@ -27,6 +27,7 @@ python -m pytest -m "not real_data"   # skip tests that need the real dataset
 | `unit/test_client_data.py` | A client holds only its own + reference products, embedding rows follow local order, pairs map to the right products, isolation violations are caught. |
 | `unit/test_client_graph_features.py` | Feature counts use only visible products, cross-owner links, seller ignored, scaling to [0, 1], and another store's products never change my features. |
 | `unit/test_fedprox.py` | Proximal term arithmetic, FedProx keeps local weights closer to the global model, local training never changes the global model, setting read from config. |
+| `unit/test_class_balance.py` | Class weight = non-matches / matches, no weighting with one class, weight comes from the client's own labels, setting read from config. |
 | `unit/test_federated_eval.py` | Probabilities per pair, pooled metrics equal one evaluation over all pairs, per-client results, empty splits. |
 | `functional/test_owner_split_real_data.py` | On the real data: every pair has exactly one store, no products or pairs are lost, every store gets training positives. |
 | `functional/test_federated_training.py` | Full federated run on tiny data: ownership → isolated clients → FedAvg rounds with validation → save/reload → test evaluation. |

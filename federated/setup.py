@@ -55,6 +55,7 @@ def client_settings(config: dict) -> dict:
         "learning_rate": federated["learning_rate"],
         "batch_size": federated["batch_size"],
         "fedprox_mu": federated.get("fedprox_mu", 0.0),
+        "balance_classes": federated.get("balance_classes", False),
     }
 
 

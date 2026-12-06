@@ -46,6 +46,7 @@ federated:
   partition: "contiguous" # how Google products are split into stores: contiguous | category
   graph_features: "client" # client: each store builds its own graph | global: old shared graph
   fedprox_mu: 0.0          # FedProx strength; 0 = plain FedAvg
+  balance_classes: false   # true: weight matching pairs by each client's non-match/match ratio
   num_rounds: 5
   local_epochs: 3
   learning_rate: 0.001
