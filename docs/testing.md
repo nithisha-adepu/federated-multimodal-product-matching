@@ -35,6 +35,7 @@ python -m pytest -m "not real_data"   # skip tests that need the real dataset
 | `unit/test_reproducibility.py` | Same seed gives the same numbers, seed read from config, UTF-8 output survives a cp1252 console. |
 | `unit/test_blocking.py` | Search candidates come only from the other side, share a blocking key, and fall back to the whole other side. |
 | `unit/test_model_scorer.py` | Dashboard scoring equals calling the model directly; a missing or mismatched model gives a reason, not a crash; the tuned cutoff is read from results. |
+| `unit/test_federated_demo.py` | Demo helpers: stores share nothing and a leak is detected, a round sends only weights (no titles), FedAvg shares follow pair counts, the given model is unchanged, private matching uses only the public catalog. |
 | `unit/test_federated_eval.py` | Probabilities per pair, pooled metrics equal one evaluation over all pairs, per-client results, empty splits. |
 | `functional/test_owner_split_real_data.py` | On the real data: every pair has exactly one store, no products or pairs are lost, every store gets training positives. |
 | `functional/test_federated_training.py` | Full federated run on tiny data, with the old model and with every version 2 option on: ownership → isolated clients → FedAvg rounds with validation → save/reload → test evaluation. |

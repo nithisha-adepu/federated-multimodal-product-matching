@@ -1,8 +1,9 @@
 """
 Streamlit Dashboard for Federated Multimodal Product Matching.
 
-Six sections:
+Seven sections:
 1. Overview - Project stats and performance
+   Federated Demo - What each store holds, a live FedAvg round, private matching
 2. Product Matching - Compare two products with the trained model
 3. Search Matches - Blocking finds candidates, the trained model ranks them
 4. Federated Learning - Per-store data, losses and test metrics
@@ -36,6 +37,7 @@ from matching.matcher import ProductMatcher, cosine_similarity
 from matching.model_scorer import load_model_scorer
 from graph.product_graph import ProductGraph
 from preprocessing.ownership import add_ownership, ownership_summary
+from app import federated_demo
 
 # ─── Page Config ──────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -216,6 +218,7 @@ with st.sidebar:
         "Select Section",
         [
             "📊 Overview",
+            "🔐 Federated Demo",
             "🔍 Product Matching",
             "🔎 Search Matches",
             "🌐 Federated Learning",
@@ -376,6 +379,13 @@ if page == "📊 Overview":
                 st.metric("F1 Score", f"{row['f1']:.4f}")
             with col5:
                 st.metric("ROC-AUC", f"{row['roc_auc']:.4f}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# FEDERATED DEMO (app/federated_demo.py)
+# ═══════════════════════════════════════════════════════════════════════════════
+elif page == "🔐 Federated Demo":
+    federated_demo.render(config, products_df, pairs_df, embeddings, scorer)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -550,7 +560,7 @@ elif page == "🔎 Search Matches":
                     with col1:
                         st.markdown(f"### #{rank}")
                     with col2:
-                        st.markdown(f"**{cand['title']}**")
+                        st.markdown(f"**{str(cand['title']).strip()}**")
                         st.markdown(f"Platform: `{cand['platform']}` | Brand: {cand['brand']} | Category: {cand['category']}")
                     with col3:
                         st.metric("Confidence", f"{confidence:.1f}%")

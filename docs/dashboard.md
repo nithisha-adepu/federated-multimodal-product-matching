@@ -23,6 +23,7 @@ the reason and falls back to cosine similarity (`matching/matcher.py`).
 
 | Page | Uses |
 |---|---|
+| Federated Demo | What each store holds, a live FedAvg round showing exactly what is sent, private matching inside a store ([federated_demo.md](federated_demo.md)). |
 | Product Matching | Model probability and cutoff decide match or no match. The per-signal cosine similarities stay as an explanation. |
 | Search Matches | Blocking picks candidates, then the model ranks them (see below). |
 | Federated Learning | Products and pairs per store, local loss per store per round, test metrics per store. |
