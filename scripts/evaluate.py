@@ -21,6 +21,7 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from preprocessing.preprocess import load_config, load_processed
+from preprocessing.alignment import build_index, load_all_embeddings, pairs_to_indices
 from evaluation.metrics import (
     run_modality_comparison,
     evaluate_model_predictions,
@@ -36,24 +37,18 @@ def main():
     config = load_config()
     products_df, pairs_df = load_processed(config)
 
-    # Load cached embeddings
-    emb_dir = config["artifacts"]["embeddings_dir"]
-    text_emb = np.load(os.path.join(emb_dir, "text_embeddings.npy"))
-    image_emb = np.load(os.path.join(emb_dir, "image_embeddings.npy"))
-    graph_emb = np.load(os.path.join(emb_dir, "graph_embeddings.npy"))
+    # Load cached embeddings (row order verified against products.csv)
+    embeddings = load_all_embeddings(config, products_df)
+    text_emb, image_emb, graph_emb = embeddings["text"], embeddings["image"], embeddings["graph"]
 
-    # Create product_id → index mapping
-    pid_to_idx = {pid: idx for idx, pid in enumerate(products_df["product_id"])}
-
-    # Get test pairs
-    test_pairs = pairs_df[pairs_df["split"] == "test"]
-    test_left = np.array([pid_to_idx[pid] for pid in test_pairs["product_id_left"] if pid in pid_to_idx])
-    test_right = np.array([pid_to_idx[pid] for pid in test_pairs["product_id_right"] if pid in pid_to_idx])
-    test_labels = test_pairs["label"].values[:len(test_left)]
+    # Test pairs → indices; a pair and its label are kept or dropped together
+    pid_to_idx = build_index(products_df)
+    test_left, test_right, test_labels = pairs_to_indices(pairs_df, pid_to_idx, split="test")
+    test_labels = test_labels.astype(np.int64)
 
     print(f"\nTest set: {len(test_labels)} pairs")
-    print(f"  Positive: {test_labels.sum()}")
-    print(f"  Negative: {(test_labels == 0).sum()}")
+    print(f"  Positive: {int(test_labels.sum())}")
+    print(f"  Negative: {int((test_labels == 0).sum())}")
 
     # --- Modality Comparison ---
     print(f"\n{'='*60}")

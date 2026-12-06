@@ -11,6 +11,8 @@ import pandas as pd
 from typing import Optional
 from tqdm import tqdm
 
+from preprocessing.alignment import is_cache_valid, load_embeddings, save_embeddings
+
 
 def construct_text_representation(row: pd.Series) -> str:
     """
@@ -95,24 +97,19 @@ def generate_text_embeddings(
         numpy array of text embeddings
     """
     cache_dir = config["artifacts"]["embeddings_dir"]
-    os.makedirs(cache_dir, exist_ok=True)
-    cache_path = os.path.join(cache_dir, "text_embeddings.npy")
 
-    # Check cache
-    if os.path.exists(cache_path) and not force:
-        print(f"[INFO] Loading cached text embeddings from {cache_path}")
-        embeddings = np.load(cache_path)
-        if len(embeddings) == len(products_df):
-            return embeddings
-        print(f"[WARNING] Cache size mismatch ({len(embeddings)} vs {len(products_df)}). Regenerating.")
+    # Reuse the cache only if its stored product IDs match products_df
+    if not force and is_cache_valid(cache_dir, "text", products_df):
+        print(f"[INFO] Loading cached text embeddings from {cache_dir}")
+        return load_embeddings(cache_dir, "text", products_df)
 
     # Generate
     model_name = config["models"]["text_encoder"]["name"]
     encoder = TextEncoder(model_name)
     embeddings = encoder.encode_products(products_df)
 
-    # Save cache
-    np.save(cache_path, embeddings)
-    print(f"[INFO] Saved text embeddings to {cache_path} (shape: {embeddings.shape})")
+    # Save cache together with the product ID of every row
+    save_embeddings(cache_dir, "text", embeddings, products_df["product_id"])
+    print(f"[INFO] Saved text embeddings to {cache_dir} (shape: {embeddings.shape})")
 
     return embeddings

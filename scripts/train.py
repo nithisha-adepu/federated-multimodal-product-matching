@@ -5,6 +5,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from preprocessing.preprocess import load_config, load_processed
+from preprocessing.alignment import build_index, load_all_embeddings, pairs_to_indices
 from federated.client import FederatedClient
 from federated.server import FederatedServer
 from evaluation.metrics import evaluate_model_predictions
@@ -18,18 +19,11 @@ def main():
     config = load_config()
     products_df, pairs_df = load_processed(config)
 
-    # Load embeddings
-    emb_dir = config["artifacts"]["embeddings_dir"]
-
-    text_emb = np.load(
-        os.path.join(emb_dir, "text_embeddings.npy")
-    )
-    image_emb = np.load(
-        os.path.join(emb_dir, "image_embeddings.npy")
-    )
-    graph_emb = np.load(
-        os.path.join(emb_dir, "graph_embeddings.npy")
-    )
+    # Load embeddings (row order verified against products.csv)
+    embeddings = load_all_embeddings(config, products_df)
+    text_emb = embeddings["text"]
+    image_emb = embeddings["image"]
+    graph_emb = embeddings["graph"]
 
     print(
         f"Loaded embeddings: "
@@ -38,67 +32,19 @@ def main():
         f"graph={graph_emb.shape}"
     )
 
-    # Product ID -> embedding index
-    pid_to_idx = {
-        pid: idx
-        for idx, pid in enumerate(products_df["product_id"])
-    }
-
     # ---------------------------------------------------------
-    # TRAIN / VALID / TEST
+    # Convert train / valid pairs to embedding indices
     # ---------------------------------------------------------
 
-    train_pairs = pairs_df[pairs_df["split"] == "train"].copy()
-    valid_pairs = pairs_df[pairs_df["split"] == "valid"].copy()
+    pid_to_idx = build_index(products_df)
 
-    print(f"\nTrain pairs: {len(train_pairs)}")
-    print(f"Valid pairs: {len(valid_pairs)}")
+    train_left, train_right, train_labels = pairs_to_indices(pairs_df, pid_to_idx, split="train")
+    valid_left, valid_right, valid_labels = pairs_to_indices(pairs_df, pid_to_idx, split="valid")
 
-    # ---------------------------------------------------------
-    # Convert training pairs to embedding indices
-    # ---------------------------------------------------------
-
-    train_left = []
-    train_right = []
-    train_labels = []
-
-    for _, row in train_pairs.iterrows():
-        left = row["product_id_left"]
-        right = row["product_id_right"]
-
-        if left in pid_to_idx and right in pid_to_idx:
-            train_left.append(pid_to_idx[left])
-            train_right.append(pid_to_idx[right])
-            train_labels.append(row["label"])
-
-    train_left = np.array(train_left, dtype=np.int64)
-    train_right = np.array(train_right, dtype=np.int64)
-    train_labels = np.array(train_labels, dtype=np.float32)
-
-    print(f"Usable training pairs: {len(train_labels)}")
+    print(f"\nUsable training pairs: {len(train_labels)}")
     print(f"Positive: {int(train_labels.sum())}")
     print(f"Negative: {int((train_labels == 0).sum())}")
-
-    # ---------------------------------------------------------
-    # Convert validation pairs
-    # ---------------------------------------------------------
-
-    valid_left = []
-    valid_right = []
-    valid_labels_list = []
-
-    for _, row in valid_pairs.iterrows():
-        left = row["product_id_left"]
-        right = row["product_id_right"]
-
-        if left in pid_to_idx and right in pid_to_idx:
-            valid_left.append(pid_to_idx[left])
-            valid_right.append(pid_to_idx[right])
-            valid_labels_list.append(row["label"])
-
-    valid_left = np.array(valid_left, dtype=np.int64)
-    valid_right = np.array(valid_right, dtype=np.int64)
-    valid_labels = np.array(valid_labels_list, dtype=np.float32)
+    print(f"Usable validation pairs: {len(valid_labels)}")
 
     # ---------------------------------------------------------
     # RANDOMLY PARTITION TRAINING DATA ACROSS CLIENTS
