@@ -10,7 +10,9 @@ Each setup trains a model and returns its test metrics:
   fedavg_owner  FedAvg, one client per store, isolated         (the real setup)
 
 All setups train for the same number of epochs and are scored on the same
-test pairs. See docs/setup_comparison.md.
+test pairs. Each trained model gets its own match cutoff, chosen on the
+validation pairs it is allowed to see (docs/threshold_tuning.md).
+See docs/setup_comparison.md.
 """
 
 import contextlib
@@ -20,7 +22,7 @@ import io
 import numpy as np
 import torch
 
-from evaluation.federated_eval import evaluate_on_clients, predict_probabilities
+from evaluation.federated_eval import predict_probabilities, tune_then_test, tune_threshold_on_clients
 from evaluation.metrics import compute_metrics
 from federated.client import FederatedClient
 from federated.client_data import PairSet, build_client_data
@@ -77,37 +79,47 @@ def split_train_pairs_at_random(central, num_clients, seed):
 
 def run_centralised(config, store_clients, central, seed):
     model = train_model(config, [central], seed)
-    return evaluate_on_clients(model, [central], split="test")
+    return tune_then_test(model, [central])
 
 
 def run_local_only(config, store_clients, central, seed):
-    """Every store trains its own model and scores only its own test pairs."""
+    """
+    Every store trains its own model, picks its own cutoff on its own valid
+    pairs, and scores only its own test pairs.
+    """
     labels = []
+    predictions = []
     probabilities = []
+    thresholds = []
     for client in store_clients:
         model = train_model(config, [client], seed)
+        threshold = tune_threshold_on_clients(model, [client], split="valid")
+
         test = client.pairs["test"]
-        labels.append(test.labels)
-        probabilities.append(predict_probabilities(
+        client_probabilities = predict_probabilities(
             model, client.text, client.image, client.graph, test.left, test.right
-        ))
+        )
+        labels.append(test.labels)
+        probabilities.append(client_probabilities)
+        predictions.append((client_probabilities >= threshold).astype(int))
+        thresholds.append(threshold)
 
     labels = np.concatenate(labels)
-    probabilities = np.concatenate(probabilities)
-    metrics = compute_metrics(labels, (probabilities >= 0.5).astype(int), probabilities)
+    metrics = compute_metrics(labels, np.concatenate(predictions), np.concatenate(probabilities))
     metrics["n_pairs"] = len(labels)
+    metrics["threshold"] = float(np.mean(thresholds))   # stores differ; report the average
     return metrics
 
 
 def run_fedavg_random(config, store_clients, central, seed):
     random_clients = split_train_pairs_at_random(central, len(store_clients), seed)
     model = train_model(config, random_clients, seed)
-    return evaluate_on_clients(model, [central], split="test")
+    return tune_then_test(model, [central])
 
 
 def run_fedavg_owner(config, store_clients, central, seed):
     model = train_model(config, store_clients, seed)
-    return evaluate_on_clients(model, store_clients, split="test")
+    return tune_then_test(model, store_clients)
 
 
 SETUP_FUNCTIONS = {

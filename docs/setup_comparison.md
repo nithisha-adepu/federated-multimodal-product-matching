@@ -55,5 +55,6 @@ What it shows:
   seed-to-seed spread).
 - The old random split did not score higher than the realistic owner split,
   so changes 1–3 cost nothing in accuracy.
-- All F1 numbers use a fixed 0.5 threshold; ROC-AUC (threshold-free) is
-  about 0.94 for every setup except local-only.
+- These F1 numbers use a fixed 0.5 cutoff; ROC-AUC (threshold-free) is
+  about 0.94 for every setup except local-only. Since change 10, every setup
+  picks its own cutoff on validation pairs (see threshold_tuning.md).
