@@ -23,12 +23,16 @@ models:
     feature_dim: 5  # graph features per product the model takes: 5 for per-client
                     # features (graph_features: client), 8 for the old global ones
   common_dim: 128   # Shared projection dimension for all modalities
+  pair_features: true  # add structured pair features (versions, price, brand) to the matching head
 
 # --- Fusion ---
 fusion:
+  method: "fixed"        # fixed: the weights below | gated: learned per product
   text_weight: 0.5
   image_weight: 0.3
   graph_weight: 0.2
+  use_image: true        # false drops the CLIP "image" signal (CLIP on title text here)
+  modality_dropout: 0.0  # chance of hiding each signal of a pair while training
 
 # --- Matching ---
 matching:

@@ -35,6 +35,7 @@ class FederatedClient:
         pair_indices_left: np.ndarray,
         pair_indices_right: np.ndarray,
         pair_labels: np.ndarray,
+        pair_features: Optional[np.ndarray] = None,
         learning_rate: float = 0.001,
         batch_size: int = 32,
         fedprox_mu: float = 0.0,
@@ -50,6 +51,8 @@ class FederatedClient:
             pair_indices_left: Indices into embeddings for left products in pairs
             pair_indices_right: Indices into embeddings for right products in pairs
             pair_labels: Labels (0/1) for pairs
+            pair_features: Structured features per pair (features/pair_features.py).
+                           None = zeros; only used if the model takes pair features.
             learning_rate: Learning rate for local training
             batch_size: Batch size for local training
             fedprox_mu: FedProx strength. 0 = plain FedAvg. Above 0, local
@@ -73,6 +76,9 @@ class FederatedClient:
         self.pair_indices_left = pair_indices_left
         self.pair_indices_right = pair_indices_right
         self.pair_labels = torch.tensor(pair_labels, dtype=torch.float32)
+        if pair_features is None:
+            pair_features = np.zeros((len(pair_labels), 0), dtype=np.float32)
+        self.pair_features = torch.tensor(pair_features, dtype=torch.float32)
 
         self.n_products = len(text_embeddings)
         self.n_pairs = len(pair_labels)
@@ -134,10 +140,13 @@ class FederatedClient:
                 graph_b = self.graph_embeddings[right_idx]
 
                 labels = self.pair_labels[batch_idx].unsqueeze(1)
+                features = self.pair_features[batch_idx]
 
                 # Forward pass
                 optimizer.zero_grad()
-                logits = local_model(text_a, image_a, graph_a, text_b, image_b, graph_b)
+                logits = local_model(
+                    text_a, image_a, graph_a, text_b, image_b, graph_b, pair_features=features
+                )
                 loss = criterion(logits, labels)
                 if self.fedprox_mu > 0:
                     loss = loss + proximal_term(local_model, global_weights, self.fedprox_mu)
@@ -177,6 +186,7 @@ class FederatedClient:
             pair_indices_left=train.left,
             pair_indices_right=train.right,
             pair_labels=train.labels,
+            pair_features=train.features,
             learning_rate=learning_rate,
             batch_size=batch_size,
             fedprox_mu=fedprox_mu,

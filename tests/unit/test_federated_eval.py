@@ -6,7 +6,7 @@ import torch
 
 from evaluation.federated_eval import evaluate_on_clients, predict_probabilities
 from evaluation.metrics import compute_metrics
-from federated.client_data import PairSet, build_all_client_data
+from federated.client_data import build_all_client_data, empty_pair_set
 from models.fusion_model import create_fusion_model
 from preprocessing.ownership import add_ownership
 
@@ -26,17 +26,13 @@ def model(tiny_config):
 def test_one_probability_per_pair_between_0_and_1(model, clients):
     client = clients[0]
     train = client.pairs["train"]
-    probabilities = predict_probabilities(
-        model, client.text, client.image, client.graph, train.left, train.right
-    )
+    probabilities = predict_probabilities(model, client, train)
     assert probabilities.shape == (len(train),)
     assert np.all((probabilities >= 0) & (probabilities <= 1))
 
 
 def test_empty_pair_list_gives_empty_result(model, clients):
-    client = clients[0]
-    empty = np.array([], dtype=np.int64)
-    probabilities = predict_probabilities(model, client.text, client.image, client.graph, empty, empty)
+    probabilities = predict_probabilities(model, clients[0], empty_pair_set())
     assert len(probabilities) == 0
 
 
@@ -47,9 +43,7 @@ def test_overall_metrics_equal_one_evaluation_over_all_pairs(model, clients):
     for client in clients:
         train = client.pairs["train"]
         labels.append(train.labels)
-        probabilities.append(predict_probabilities(
-            model, client.text, client.image, client.graph, train.left, train.right
-        ))
+        probabilities.append(predict_probabilities(model, client, train))
     labels = np.concatenate(labels)
     probabilities = np.concatenate(probabilities)
     expected = compute_metrics(labels, (probabilities >= 0.5).astype(int), probabilities)
@@ -67,8 +61,7 @@ def test_per_client_results_cover_every_client_and_every_pair(model, clients):
 
 
 def _remove_pairs(client, split):
-    empty = np.array([], dtype=np.int64)
-    client.pairs[split] = PairSet(empty, empty, np.array([], dtype=np.float32))
+    client.pairs[split] = empty_pair_set()
 
 
 def test_clients_without_pairs_in_a_split_are_skipped(model, clients):

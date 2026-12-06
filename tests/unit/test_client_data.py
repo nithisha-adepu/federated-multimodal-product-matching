@@ -10,6 +10,7 @@ from federated.client_data import (
     build_client_data,
     check_isolation,
 )
+from features.pair_features import NUM_PAIR_FEATURES, pair_features
 from graph.client_graph_features import NUM_CLIENT_GRAPH_FEATURES
 from preprocessing.ownership import REFERENCE_OWNER, add_ownership
 
@@ -107,6 +108,30 @@ def test_one_client_per_store_and_own_products_do_not_overlap(owned, tiny_embedd
 
 
 # ─── Isolation check ──────────────────────────────────────────────────────────
+
+def test_every_pair_has_features_computed_from_the_clients_products(store_1):
+    for split, pair_set in store_1.pairs.items():
+        assert pair_set.features.shape == (len(pair_set), NUM_PAIR_FEATURES)
+        expected = pair_features(store_1.products, pair_set.left, pair_set.right)
+        assert np.array_equal(pair_set.features, expected)
+
+
+def test_subset_keeps_pairs_labels_and_features_together(store_1):
+    train = store_1.pairs["train"]
+    rows = np.array([len(train) - 1, 0])
+    part = train.subset(rows)
+
+    assert list(part.left) == [train.left[-1], train.left[0]]
+    assert list(part.labels) == [train.labels[-1], train.labels[0]]
+    assert np.array_equal(part.features, train.features[rows])
+
+
+def test_isolation_check_catches_missing_pair_features(store_1):
+    train = store_1.pairs["train"]
+    store_1.pairs["train"] = type(train)(train.left, train.right, train.labels, train.features[:0])
+    with pytest.raises(IsolationError, match="pair features"):
+        check_isolation(store_1)
+
 
 def test_isolation_check_catches_a_foreign_product(store_1):
     store_1.products.loc[0, "owner"] = "store_2"

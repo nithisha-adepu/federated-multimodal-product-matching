@@ -5,8 +5,10 @@ ownership → isolated clients → FedAvg training with per-client validation
 → history saved to JSON → model reloaded and evaluated on test pairs.
 """
 
+import copy
 import json
 
+import pytest
 import torch
 
 from evaluation.federated_eval import evaluate_on_clients
@@ -15,8 +17,19 @@ from federated.server import FederatedServer
 from federated.setup import build_federated_clients
 
 
-def test_federated_training_end_to_end(tiny_config, tiny_products, tiny_pairs, tiny_embeddings, tmp_path):
+def with_version_2_model(config):
+    """Config with every fusion option from changes 6-8 switched on."""
+    config = copy.deepcopy(config)
+    config["models"]["pair_features"] = True
+    config["fusion"].update(method="gated", use_image=False, modality_dropout=0.1)
+    return config
+
+
+@pytest.mark.parametrize("model_options", ["old model", "version 2 model"])
+def test_federated_training_end_to_end(model_options, tiny_config, tiny_products, tiny_pairs, tiny_embeddings, tmp_path):
     torch.manual_seed(0)
+    if model_options == "version 2 model":
+        tiny_config = with_version_2_model(tiny_config)
 
     products, pairs, client_data = build_federated_clients(
         tiny_config, tiny_products, tiny_pairs, tiny_embeddings, verbose=False

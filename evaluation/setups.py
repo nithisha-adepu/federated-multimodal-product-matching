@@ -25,7 +25,7 @@ import torch
 from evaluation.federated_eval import predict_probabilities, tune_then_test, tune_threshold_on_clients
 from evaluation.metrics import compute_metrics
 from federated.client import FederatedClient
-from federated.client_data import PairSet, build_client_data
+from federated.client_data import build_client_data
 from federated.server import FederatedServer
 from federated.setup import client_settings
 from preprocessing.ownership import REFERENCE_OWNER
@@ -70,7 +70,7 @@ def split_train_pairs_at_random(central, num_clients, seed):
     clients = []
     for number, rows in enumerate(np.array_split(shuffled, num_clients), start=1):
         pairs = dict(central.pairs)
-        pairs["train"] = PairSet(train.left[rows], train.right[rows], train.labels[rows])
+        pairs["train"] = train.subset(rows)
         clients.append(dataclasses.replace(central, client_id=f"random_{number}", pairs=pairs))
     return clients
 
@@ -96,9 +96,7 @@ def run_local_only(config, store_clients, central, seed):
         threshold = tune_threshold_on_clients(model, [client], split="valid")
 
         test = client.pairs["test"]
-        client_probabilities = predict_probabilities(
-            model, client.text, client.image, client.graph, test.left, test.right
-        )
+        client_probabilities = predict_probabilities(model, client, test)
         labels.append(test.labels)
         probabilities.append(client_probabilities)
         predictions.append((client_probabilities >= threshold).astype(int))

@@ -17,6 +17,7 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
+from features.pair_features import NUM_PAIR_FEATURES, pair_features
 from graph.client_graph_features import client_graph_features
 from preprocessing.alignment import build_index, pairs_to_indices
 from preprocessing.ownership import REFERENCE_OWNER, store_names
@@ -31,13 +32,30 @@ class IsolationError(RuntimeError):
 
 @dataclass
 class PairSet:
-    """Labelled pairs as local row indices: (left[i], right[i]) has labels[i]."""
+    """
+    Labelled pairs as local row indices: (left[i], right[i]) has labels[i]
+    and structured pair features features[i] (features/pair_features.py).
+    """
     left: np.ndarray
     right: np.ndarray
     labels: np.ndarray
+    features: np.ndarray
 
     def __len__(self) -> int:
         return len(self.labels)
+
+    def subset(self, rows: np.ndarray) -> "PairSet":
+        """Only the pairs at positions `rows`."""
+        return PairSet(self.left[rows], self.right[rows], self.labels[rows], self.features[rows])
+
+
+def empty_pair_set() -> PairSet:
+    """A PairSet with no pairs."""
+    no_rows = np.array([], dtype=np.int64)
+    return PairSet(
+        no_rows, no_rows, np.array([], dtype=np.float32),
+        np.zeros((0, NUM_PAIR_FEATURES), dtype=np.float32),
+    )
 
 
 @dataclass
@@ -112,7 +130,8 @@ def build_client_data(
     else:
         graph = embeddings["graph"][visible_rows]
 
-    # 3. Convert this client's own pairs to LOCAL row indices.
+    # 3. Convert this client's own pairs to LOCAL row indices, and compute
+    # their structured pair features from the products the client can see.
     # strict=True: every pair a store owns must only use products it can see.
     local_index = build_index(visible_products)
     own_pairs = pairs_df[pairs_df["owner"] == client_id]
@@ -120,7 +139,8 @@ def build_client_data(
     pairs = {}
     for split in SPLITS:
         left, right, labels = pairs_to_indices(own_pairs, local_index, split=split, strict=True)
-        pairs[split] = PairSet(left, right, labels)
+        features = pair_features(visible_products, left, right)
+        pairs[split] = PairSet(left, right, labels, features)
 
     client = ClientData(client_id, visible_products, text, image, graph, pairs)
     check_isolation(client)
@@ -150,6 +170,7 @@ def check_isolation(client: ClientData) -> None:
       1. Every product it holds is its own or from the reference catalog.
       2. Every embedding array has one row per product it holds.
       3. Every pair links one reference product to one of its own products.
+      4. Every pair has one row of pair features.
     """
     allowed_owners = {client.client_id, REFERENCE_OWNER}
     owners = client.products["owner"]
@@ -171,6 +192,11 @@ def check_isolation(client: ClientData) -> None:
 
     owner_by_row = owners.to_numpy()
     for split, pair_set in client.pairs.items():
+        if len(pair_set.features) != len(pair_set):
+            raise IsolationError(
+                f"{client.client_id} {split}: {len(pair_set.features)} rows of pair "
+                f"features for {len(pair_set)} pairs."
+            )
         sides = {owner_by_row[i] for i in pair_set.left} | {owner_by_row[i] for i in pair_set.right}
         if len(pair_set) > 0 and sides != allowed_owners:
             raise IsolationError(
