@@ -44,6 +44,17 @@ Owner-split FedAvg, 3 contiguous stores, test F1 over seeds 0/1/2:
 | 0.1 | 0 / 0 / 0 | 0.000 |
 | 1.0 | 0 / 0 / 0 | 0.000 |
 
+Same with the uneven `category` partition (stores hold different kinds of
+products, the case FedProx is meant for):
+
+| `fedprox_mu` | F1 per seed | Mean |
+|---|---|---|
+| 0 (FedAvg) | 0.632 / 0.606 / 0.638 | **0.626** |
+| 0.1 | 0 / 0 / 0 | 0.000 |
+
+Plain FedAvg already copes with the uneven stores (0.626 vs 0.617 for the
+even ones), so there is no client drift for FedProx to fix.
+
 **FedProx is off by default because it hurts here.** With `mu ≥ 0.1` the
 model never leaves its random start and predicts "no match" for everything.
 
