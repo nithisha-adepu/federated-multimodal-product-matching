@@ -41,7 +41,8 @@ blocking:
 
 # --- Federated Learning ---
 federated:
-  num_clients: 3
+  num_clients: 3          # number of Google stores; Amazon is the shared reference catalog
+  partition: "contiguous" # how Google products are split into stores: contiguous | category
   num_rounds: 5
   local_epochs: 3
   learning_rate: 0.001
