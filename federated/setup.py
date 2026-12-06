@@ -30,11 +30,15 @@ def build_federated_clients(
     """
     num_stores = config["federated"]["num_clients"]
     strategy = config["federated"].get("partition", "contiguous")
+    graph_source = config["federated"].get("graph_features", "client")
 
     products_df, pairs_df = add_ownership(products_df, pairs_df, num_stores, strategy)
-    clients = build_all_client_data(products_df, pairs_df, embeddings)
+    clients = build_all_client_data(products_df, pairs_df, embeddings, graph_source)
+
+    check_graph_size_matches_model(clients, config, graph_source)
 
     if verbose:
+        print(f"\nGraph features: {graph_source} ({clients[0].graph.shape[1]} per product)")
         print(f"\nData ownership (partition = {strategy}):")
         print(ownership_summary(products_df, pairs_df).to_string(index=False))
         print("\nClient data (isolation checked):")
@@ -42,3 +46,14 @@ def build_federated_clients(
             print(f"  {client.describe()}")
 
     return products_df, pairs_df, clients
+
+
+def check_graph_size_matches_model(clients: List[ClientData], config: dict, graph_source: str) -> None:
+    """Stop early, with a clear message, if the model expects a different graph size."""
+    expected = config["models"]["graph_encoder"]["feature_dim"]
+    actual = clients[0].graph.shape[1]
+    if actual != expected:
+        raise ValueError(
+            f"Graph features have {actual} columns (graph_features: {graph_source}) but "
+            f"config models.graph_encoder.feature_dim is {expected}. Set feature_dim to {actual}."
+        )

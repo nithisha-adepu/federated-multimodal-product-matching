@@ -82,13 +82,14 @@ def tiny_config():
         "models": {
             "text_encoder": {"embedding_dim": 6},
             "image_encoder": {"embedding_dim": 5},
-            "graph_encoder": {"feature_dim": 3},
+            "graph_encoder": {"feature_dim": 5},   # per-client graph features
             "common_dim": 8,
         },
         "fusion": {"text_weight": 0.5, "image_weight": 0.3, "graph_weight": 0.2},
         "federated": {
             "num_clients": 2,
             "partition": "contiguous",
+            "graph_features": "client",
             "num_rounds": 2,
             "local_epochs": 1,
             "learning_rate": 0.01,

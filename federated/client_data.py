@@ -17,10 +17,12 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
+from graph.client_graph_features import client_graph_features
 from preprocessing.alignment import build_index, pairs_to_indices
 from preprocessing.ownership import REFERENCE_OWNER, store_names
 
 SPLITS = ("train", "valid", "test")
+GRAPH_SOURCES = ("client", "global")
 
 
 class IsolationError(RuntimeError):
@@ -71,6 +73,7 @@ def build_client_data(
     products_df: pd.DataFrame,
     pairs_df: pd.DataFrame,
     embeddings: Dict[str, np.ndarray],
+    graph_source: str = "client",
 ) -> ClientData:
     """
     Cut out the data that client `client_id` is allowed to hold.
@@ -80,8 +83,16 @@ def build_client_data(
         products_df: All products, with an "owner" column. Row i must match
                      row i of every array in `embeddings`.
         pairs_df: All pairs, with "owner" and "split" columns.
-        embeddings: Global "text", "image" and "graph" arrays.
+        embeddings: Global "text" and "image" arrays (and "graph" when
+                    graph_source is "global").
+        graph_source: "client" (default) builds graph features from only the
+                      products this client can see. "global" slices the old
+                      all-products graph features instead; it leaks counts
+                      from other stores and is kept only for comparison.
     """
+    if graph_source not in GRAPH_SOURCES:
+        raise ValueError(f"graph_source must be one of {GRAPH_SOURCES}, got '{graph_source}'")
+
     # 1. Which product rows may this client see?
     can_see = (products_df["owner"] == client_id) | (products_df["owner"] == REFERENCE_OWNER)
     visible_rows = np.flatnonzero(can_see.to_numpy())
@@ -93,7 +104,13 @@ def build_client_data(
     # matrix gives the same vectors the client would compute by itself.
     text = embeddings["text"][visible_rows]
     image = embeddings["image"][visible_rows]
-    graph = embeddings["graph"][visible_rows]
+
+    # Graph features depend on which products are in the graph, so the client
+    # computes them itself from what it can see.
+    if graph_source == "client":
+        graph = client_graph_features(visible_products)
+    else:
+        graph = embeddings["graph"][visible_rows]
 
     # 3. Convert this client's own pairs to LOCAL row indices.
     # strict=True: every pair a store owns must only use products it can see.
@@ -114,10 +131,11 @@ def build_all_client_data(
     products_df: pd.DataFrame,
     pairs_df: pd.DataFrame,
     embeddings: Dict[str, np.ndarray],
+    graph_source: str = "client",
 ) -> List[ClientData]:
     """One ClientData per store, in order store_1, store_2, ..."""
     return [
-        build_client_data(store, products_df, pairs_df, embeddings)
+        build_client_data(store, products_df, pairs_df, embeddings, graph_source)
         for store in store_names(products_df)
     ]
 
