@@ -30,6 +30,7 @@ python -m pytest -m "not real_data"   # skip tests that need the real dataset
 | `functional/test_owner_split_real_data.py` | On the real data: every pair has exactly one store, no products or pairs are lost, every store gets training positives. |
 | `functional/test_federated_training.py` | Full federated run on tiny data: ownership → isolated clients → FedAvg rounds with validation → save/reload → test evaluation. |
 | `functional/test_client_isolation_real_data.py` | On the real data: each store holds only itself + the full reference catalog, no overlap or loss of products or pairs; graph features are scaled per client and differ between stores. |
+| `functional/test_setups.py` | Every comparison setup trains and is scored on all test pairs; the random split deals out each training pair once; same seed gives the same result. |
 | `functional/test_dashboard_real_data.py` | Every Streamlit dashboard page renders without errors (headless `AppTest`). |
 
 ## Assertions in the code
