@@ -14,9 +14,13 @@ what a module is for, how it works, and how to use it.
 | [pair_features.md](pair_features.md) | `features/pair_features.py` | Structured facts about a pair (versions, price, brand) and missing-data flags |
 | [fusion.md](fusion.md) | `models/fusion_model.py` | Fusion options: pair features, image switch, modality dropout, gated fusion; results |
 | [threshold_tuning.md](threshold_tuning.md) | `evaluation/threshold.py`, `evaluation/federated_eval.py` | Choosing the match cutoff on validation pairs; PR-AUC; results |
+| [dashboard.md](dashboard.md) | `app/streamlit_app.py`, `matching/model_scorer.py`, `matching/blocking.py` | Dashboard scoring with the trained model, blocking in Search |
+| [pipeline.md](pipeline.md) | `scripts/run_pipeline.py`, `utils/reproducibility.py` | Running every step with one command; seed, cache rebuilds, Windows console |
 | [testing.md](testing.md) | `tests/` | How to run the tests and what each suite checks |
 
 ## Pipeline at a glance
+
+`python scripts/run_pipeline.py` runs all four steps (see pipeline.md).
 
 ```
 prepare_data.py ─► generate_embeddings.py ─► train.py ─► evaluate.py ─► streamlit app
