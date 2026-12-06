@@ -11,6 +11,8 @@ what a module is for, how it works, and how to use it.
 | [client_graph_features.md](client_graph_features.md) | `graph/client_graph_features.py` | Graph features each client builds from only what it can see; accuracy comparison |
 | [setup_comparison.md](setup_comparison.md) | `evaluation/setups.py`, `scripts/compare_setups.py` | Federated vs centralised vs local-only vs the old random split, with results |
 | [local_training.md](local_training.md) | `federated/client.py` | Local training options: FedProx and class balancing, with results |
+| [pair_features.md](pair_features.md) | `features/pair_features.py` | Structured facts about a pair (versions, price, brand) and missing-data flags |
+| [fusion.md](fusion.md) | `models/fusion_model.py` | Fusion options: pair features, image switch, modality dropout, gated fusion; results |
 | [threshold_tuning.md](threshold_tuning.md) | `evaluation/threshold.py`, `evaluation/federated_eval.py` | Choosing the match cutoff on validation pairs; PR-AUC; results |
 | [testing.md](testing.md) | `tests/` | How to run the tests and what each suite checks |
 

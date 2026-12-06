@@ -17,31 +17,27 @@ from evaluation.metrics import compute_metrics
 from evaluation.threshold import DEFAULT_THRESHOLD, best_f1_threshold
 
 
-def predict_probabilities(
-    model: nn.Module,
-    text: np.ndarray,
-    image: np.ndarray,
-    graph: np.ndarray,
-    left: np.ndarray,
-    right: np.ndarray,
-    batch_size: int = 256,
-) -> np.ndarray:
-    """Match probability for every pair (left[i], right[i])."""
+def predict_probabilities(model: nn.Module, client, pairs, batch_size: int = 256) -> np.ndarray:
+    """
+    Match probability for every pair in `pairs` (a PairSet), using the
+    embeddings `client` holds. Pair i is (pairs.left[i], pairs.right[i]).
+    """
     model.eval()
     probabilities = []
 
     with torch.no_grad():
-        for start in range(0, len(left), batch_size):
-            a = left[start : start + batch_size]
-            b = right[start : start + batch_size]
+        for start in range(0, len(pairs), batch_size):
+            a = pairs.left[start : start + batch_size]
+            b = pairs.right[start : start + batch_size]
 
             logits = model(
-                torch.tensor(text[a], dtype=torch.float32),
-                torch.tensor(image[a], dtype=torch.float32),
-                torch.tensor(graph[a], dtype=torch.float32),
-                torch.tensor(text[b], dtype=torch.float32),
-                torch.tensor(image[b], dtype=torch.float32),
-                torch.tensor(graph[b], dtype=torch.float32),
+                torch.tensor(client.text[a], dtype=torch.float32),
+                torch.tensor(client.image[a], dtype=torch.float32),
+                torch.tensor(client.graph[a], dtype=torch.float32),
+                torch.tensor(client.text[b], dtype=torch.float32),
+                torch.tensor(client.image[b], dtype=torch.float32),
+                torch.tensor(client.graph[b], dtype=torch.float32),
+                pair_features=torch.tensor(pairs.features[start : start + batch_size], dtype=torch.float32),
             )
             probabilities.append(torch.sigmoid(logits).cpu().numpy().flatten())
 
@@ -72,9 +68,7 @@ def evaluate_on_clients(
         if len(pairs) == 0:
             continue
 
-        probabilities = predict_probabilities(
-            model, client.text, client.image, client.graph, pairs.left, pairs.right
-        )
+        probabilities = predict_probabilities(model, client, pairs)
         predictions = (probabilities >= threshold).astype(int)
 
         client_metrics = compute_metrics(pairs.labels, predictions, probabilities)
@@ -113,9 +107,7 @@ def tune_threshold_on_clients(model: nn.Module, clients: List, split: str = "val
         if len(pairs) == 0:
             continue
         labels.append(pairs.labels)
-        probabilities.append(predict_probabilities(
-            model, client.text, client.image, client.graph, pairs.left, pairs.right
-        ))
+        probabilities.append(predict_probabilities(model, client, pairs))
 
     if len(labels) == 0:
         return DEFAULT_THRESHOLD
