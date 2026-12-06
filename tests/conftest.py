@@ -8,6 +8,7 @@ into stores), with labelled (Amazon, Google) pairs in train/valid/test.
 
 import os
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -55,6 +56,45 @@ def tiny_pairs() -> pd.DataFrame:
         ("amazon_0", "google_1", 0, "test"),
     ]
     return pd.DataFrame(rows, columns=["product_id_left", "product_id_right", "label", "split"])
+
+
+@pytest.fixture
+def tiny_embeddings(tiny_products):
+    """
+    Fake embeddings where every value in row i equals i.
+
+    That makes it easy to check that a client received the right rows:
+    text[local_row][0] is the GLOBAL row number of that product.
+    """
+    n = len(tiny_products)
+    row_numbers = np.arange(n, dtype=np.float32)[:, None]
+    return {
+        "text": np.repeat(row_numbers, 6, axis=1),
+        "image": np.repeat(row_numbers, 5, axis=1),
+        "graph": np.repeat(row_numbers, 3, axis=1),
+    }
+
+
+@pytest.fixture
+def tiny_config():
+    """A small config that trains in well under a second."""
+    return {
+        "models": {
+            "text_encoder": {"embedding_dim": 6},
+            "image_encoder": {"embedding_dim": 5},
+            "graph_encoder": {"feature_dim": 3},
+            "common_dim": 8,
+        },
+        "fusion": {"text_weight": 0.5, "image_weight": 0.3, "graph_weight": 0.2},
+        "federated": {
+            "num_clients": 2,
+            "partition": "contiguous",
+            "num_rounds": 2,
+            "local_epochs": 1,
+            "learning_rate": 0.01,
+            "batch_size": 4,
+        },
+    }
 
 
 @pytest.fixture(scope="session")

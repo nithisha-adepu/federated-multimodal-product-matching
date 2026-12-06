@@ -24,7 +24,12 @@ python -m pytest -m "not real_data"   # skip tests that need the real dataset
 |---|---|
 | `unit/test_alignment.py` | Index building, pair → index conversion (labels stay attached), embedding ID files (same order, reordered, wrong table, missing file). |
 | `unit/test_ownership.py` | Owner assignment for both strategies, pair ownership, invalid input is rejected, inputs are not modified. |
+| `unit/test_client_data.py` | A client holds only its own + reference products, embedding rows follow local order, pairs map to the right products, isolation violations are caught. |
+| `unit/test_federated_eval.py` | Probabilities per pair, pooled metrics equal one evaluation over all pairs, per-client results, empty splits. |
 | `functional/test_owner_split_real_data.py` | On the real data: every pair has exactly one store, no products or pairs are lost, every store gets training positives. |
+| `functional/test_federated_training.py` | Full federated run on tiny data: ownership → isolated clients → FedAvg rounds with validation → save/reload → test evaluation. |
+| `functional/test_client_isolation_real_data.py` | On the real data: each store holds only itself + the full reference catalog, no overlap or loss of products or pairs. |
+| `functional/test_dashboard_real_data.py` | Every Streamlit dashboard page renders without errors (headless `AppTest`). |
 
 ## Assertions in the code
 
@@ -35,3 +40,6 @@ with a clear message instead of producing silently wrong results:
   a different product table, pairs with unknown products when `strict=True`.
 - `ValueError` (ownership.py): a pair that doesn't link one reference product
   to one store product, unknown partition strategy, too many stores.
+- `IsolationError` (client_data.py): a client holding another store's product,
+  embedding arrays of the wrong size, or a pair that isn't
+  (reference product, own product).

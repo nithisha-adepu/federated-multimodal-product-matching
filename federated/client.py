@@ -134,6 +134,28 @@ class FederatedClient:
         avg_loss = total_loss / max(n_batches, 1)
         return local_model.state_dict(), avg_loss
 
+    @classmethod
+    def from_client_data(cls, data, learning_rate: float = 0.001, batch_size: int = 32):
+        """
+        Create a client from a ClientData (federated/client_data.py).
+
+        The client then holds only its own products plus the reference
+        catalog, and trains on its own training pairs.
+        """
+        train = data.pairs["train"]
+        return cls(
+            client_id=data.client_id,
+            platform=data.client_id,
+            text_embeddings=data.text,
+            image_embeddings=data.image,
+            graph_embeddings=data.graph,
+            pair_indices_left=train.left,
+            pair_indices_right=train.right,
+            pair_labels=train.labels,
+            learning_rate=learning_rate,
+            batch_size=batch_size,
+        )
+
     def __repr__(self):
         return (
             f"FederatedClient(id={self.client_id}, platform={self.platform}, "
