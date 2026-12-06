@@ -10,7 +10,7 @@ what a module is for, how it works, and how to use it.
 | [client_isolation.md](client_isolation.md) | `federated/client_data.py`, `federated/setup.py`, `evaluation/federated_eval.py` | What each client may hold, how its data is cut out and checked, per-client evaluation |
 | [client_graph_features.md](client_graph_features.md) | `graph/client_graph_features.py` | Graph features each client builds from only what it can see; accuracy comparison |
 | [setup_comparison.md](setup_comparison.md) | `evaluation/setups.py`, `scripts/compare_setups.py` | Federated vs centralised vs local-only vs the old random split, with results |
-| [local_training.md](local_training.md) | `federated/client.py` | Local training options: FedProx (and its results) |
+| [local_training.md](local_training.md) | `federated/client.py` | Local training options: FedProx and class balancing, with results |
 | [testing.md](testing.md) | `tests/` | How to run the tests and what each suite checks |
 
 ## Pipeline at a glance

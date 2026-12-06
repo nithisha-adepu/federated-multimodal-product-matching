@@ -38,6 +38,7 @@ class FederatedClient:
         learning_rate: float = 0.001,
         batch_size: int = 32,
         fedprox_mu: float = 0.0,
+        balance_classes: bool = False,
     ):
         """
         Args:
@@ -53,6 +54,9 @@ class FederatedClient:
             batch_size: Batch size for local training
             fedprox_mu: FedProx strength. 0 = plain FedAvg. Above 0, local
                         training is pulled back towards the global model.
+            balance_classes: If True, matching pairs count more in the loss,
+                             so both classes weigh the same in total. The
+                             weight comes from this client's own labels.
         """
         self.client_id = client_id
         self.platform = platform
@@ -72,6 +76,11 @@ class FederatedClient:
 
         self.n_products = len(text_embeddings)
         self.n_pairs = len(pair_labels)
+
+        # Weight for matching pairs in the loss (None = every pair counts the same)
+        self.positive_weight = None
+        if balance_classes:
+            self.positive_weight = positive_class_weight(pair_labels)
 
     def train_local(
         self,
@@ -100,7 +109,7 @@ class FederatedClient:
         global_weights = [p.detach().clone() for p in model.parameters()]
 
         optimizer = optim.Adam(local_model.parameters(), lr=self.learning_rate)
-        criterion = nn.BCEWithLogitsLoss()
+        criterion = nn.BCEWithLogitsLoss(pos_weight=self.positive_weight)
 
         total_loss = 0
         n_batches = 0
@@ -150,6 +159,7 @@ class FederatedClient:
         learning_rate: float = 0.001,
         batch_size: int = 32,
         fedprox_mu: float = 0.0,
+        balance_classes: bool = False,
     ):
         """
         Create a client from a ClientData (federated/client_data.py).
@@ -170,6 +180,7 @@ class FederatedClient:
             learning_rate=learning_rate,
             batch_size=batch_size,
             fedprox_mu=fedprox_mu,
+            balance_classes=balance_classes,
         )
 
     def __repr__(self):
@@ -192,3 +203,20 @@ def proximal_term(local_model: nn.Module, global_weights: list, mu: float) -> to
         for local, start in zip(local_model.parameters(), global_weights)
     )
     return (mu / 2) * distance
+
+
+def positive_class_weight(labels) -> Optional[torch.Tensor]:
+    """
+    Loss weight for matching pairs: number of non-matches / number of matches.
+
+    With about 1 match per 9 non-matches, each match then counts 9 times, so
+    both classes add up to the same total weight. Returns None (no weighting)
+    if the labels contain only one class.
+    """
+    labels = np.asarray(labels)
+    positives = float(labels.sum())
+    negatives = float(len(labels) - positives)
+
+    if positives == 0 or negatives == 0:
+        return None
+    return torch.tensor([negatives / positives], dtype=torch.float32)
