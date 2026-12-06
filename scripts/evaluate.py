@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from preprocessing.preprocess import load_config, load_processed
 from preprocessing.alignment import build_index, load_all_embeddings, pairs_to_indices
 from evaluation.metrics import run_modality_comparison
-from evaluation.federated_eval import evaluate_on_clients
+from evaluation.federated_eval import tune_then_test
 from federated.setup import build_federated_clients
 from models.fusion_model import create_fusion_model
 
@@ -77,11 +77,13 @@ def main():
         model = create_fusion_model(config)
         model.load_state_dict(torch.load(model_path, weights_only=True))
 
-        # Same clients as training: each store scores its own test pairs
+        # Same clients as training. The match cutoff is chosen on the stores'
+        # validation pairs, then each store scores its own test pairs with it.
         _, _, client_data = build_federated_clients(
             config, products_df, pairs_df, embeddings, verbose=False
         )
-        neural_metrics = evaluate_on_clients(model, client_data, split="test")
+        neural_metrics = tune_then_test(model, client_data)
+        print(f"\nMatch threshold chosen on validation pairs: {neural_metrics['threshold']:.2f}")
         per_client = neural_metrics.pop("per_client")
         neural_metrics["modality"] = "neural_fusion"
 

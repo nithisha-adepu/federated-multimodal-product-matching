@@ -14,6 +14,7 @@ import torch
 import torch.nn as nn
 
 from evaluation.metrics import compute_metrics
+from evaluation.threshold import DEFAULT_THRESHOLD, best_f1_threshold
 
 
 def predict_probabilities(
@@ -53,14 +54,14 @@ def evaluate_on_clients(
     model: nn.Module,
     clients: List,
     split: str,
-    threshold: float = 0.5,
+    threshold: float = DEFAULT_THRESHOLD,
 ) -> Dict:
     """
     Evaluate `model` on every client's `split` pairs ("valid" or "test").
 
     Returns the overall metrics (accuracy, precision, recall, f1, roc_auc,
-    n_pairs) with one extra key, "per_client", holding the same metrics for
-    each client separately.
+    pr_auc, n_pairs, threshold) with one extra key, "per_client", holding the
+    same metrics for each client separately.
     """
     per_client = {}
     all_labels = []
@@ -92,5 +93,36 @@ def evaluate_on_clients(
 
     overall = compute_metrics(labels, predictions, probabilities)
     overall["n_pairs"] = len(labels)
+    overall["threshold"] = threshold
     overall["per_client"] = per_client
     return overall
+
+
+def tune_threshold_on_clients(model: nn.Module, clients: List, split: str = "valid") -> float:
+    """
+    Pick the cutoff with the best F1 on every client's `split` pairs, pooled.
+
+    Each client sends back (label, probability) for its own validation pairs,
+    the same information federated evaluation already pools, and one shared
+    cutoff is chosen for the global model. Clients with no pairs are skipped.
+    """
+    labels = []
+    probabilities = []
+    for client in clients:
+        pairs = client.pairs[split]
+        if len(pairs) == 0:
+            continue
+        labels.append(pairs.labels)
+        probabilities.append(predict_probabilities(
+            model, client.text, client.image, client.graph, pairs.left, pairs.right
+        ))
+
+    if len(labels) == 0:
+        return DEFAULT_THRESHOLD
+    return best_f1_threshold(np.concatenate(labels), np.concatenate(probabilities))
+
+
+def tune_then_test(model: nn.Module, clients: List) -> Dict:
+    """Choose the cutoff on the clients' valid pairs, then score their test pairs with it."""
+    threshold = tune_threshold_on_clients(model, clients, split="valid")
+    return evaluate_on_clients(model, clients, split="test", threshold=threshold)

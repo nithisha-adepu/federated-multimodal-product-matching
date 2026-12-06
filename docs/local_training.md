@@ -106,6 +106,6 @@ F1 is about the same, but the trade-off moves a lot: balancing finds 83% of
 the true matches instead of 58%, at the cost of more false matches.
 
 **Off by default**, because F1 doesn't clearly improve. Turn it on when
-missing a match is worse than flagging a wrong one. Tuning the decision
-threshold on the validation set (planned change 10) can then pick the best
-point between the two.
+missing a match is worse than flagging a wrong one. With the cutoff tuned on
+validation pairs (change 10, [threshold_tuning.md](threshold_tuning.md)),
+balancing makes no difference to F1 (0.628 off vs 0.627 on).

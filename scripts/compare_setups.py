@@ -53,6 +53,8 @@ def main():
         precision=("precision", "mean"),
         recall=("recall", "mean"),
         roc_auc=("roc_auc", "mean"),
+        pr_auc=("pr_auc", "mean"),
+        threshold=("threshold", "mean"),
         test_pairs=("n_pairs", "first"),
     ).reset_index()
 
