@@ -48,6 +48,16 @@ def build_federated_clients(
     return products_df, pairs_df, clients
 
 
+def client_settings(config: dict) -> dict:
+    """Training settings every client gets, read from config["federated"]."""
+    federated = config["federated"]
+    return {
+        "learning_rate": federated["learning_rate"],
+        "batch_size": federated["batch_size"],
+        "fedprox_mu": federated.get("fedprox_mu", 0.0),
+    }
+
+
 def check_graph_size_matches_model(clients: List[ClientData], config: dict, graph_source: str) -> None:
     """Stop early, with a clear message, if the model expects a different graph size."""
     expected = config["models"]["graph_encoder"]["feature_dim"]

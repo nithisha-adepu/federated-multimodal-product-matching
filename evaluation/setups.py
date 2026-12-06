@@ -25,6 +25,7 @@ from evaluation.metrics import compute_metrics
 from federated.client import FederatedClient
 from federated.client_data import PairSet, build_client_data
 from federated.server import FederatedServer
+from federated.setup import client_settings
 from preprocessing.ownership import REFERENCE_OWNER
 
 SETUPS = ("centralised", "local_only", "fedavg_random", "fedavg_owner")
@@ -39,11 +40,7 @@ def train_model(config, client_data_list, seed):
 
     server = FederatedServer(config)
     for data in client_data_list:
-        server.register_client(FederatedClient.from_client_data(
-            data,
-            learning_rate=config["federated"]["learning_rate"],
-            batch_size=config["federated"]["batch_size"],
-        ))
+        server.register_client(FederatedClient.from_client_data(data, **client_settings(config)))
 
     with contextlib.redirect_stdout(io.StringIO()):
         server.run_federated_training()

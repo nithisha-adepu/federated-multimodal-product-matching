@@ -7,7 +7,7 @@ from preprocessing.preprocess import load_config, load_processed
 from preprocessing.alignment import load_all_embeddings
 from federated.client import FederatedClient
 from federated.server import FederatedServer
-from federated.setup import build_federated_clients
+from federated.setup import build_federated_clients, client_settings
 from evaluation.federated_eval import evaluate_on_clients
 
 
@@ -50,11 +50,7 @@ def main():
     server = FederatedServer(config)
 
     for data in client_data:
-        client = FederatedClient.from_client_data(
-            data,
-            learning_rate=config["federated"]["learning_rate"],
-            batch_size=config["federated"]["batch_size"],
-        )
+        client = FederatedClient.from_client_data(data, **client_settings(config))
         server.register_client(client)
 
     # ---------------------------------------------------------
