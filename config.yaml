@@ -20,7 +20,8 @@ models:
     pretrained: "openai"
     embedding_dim: 512
   graph_encoder:
-    feature_dim: 8  # Number of graph features per product
+    feature_dim: 5  # graph features per product the model takes: 5 for per-client
+                    # features (graph_features: client), 8 for the old global ones
   common_dim: 128   # Shared projection dimension for all modalities
 
 # --- Fusion ---
@@ -43,6 +44,7 @@ blocking:
 federated:
   num_clients: 3          # number of Google stores; Amazon is the shared reference catalog
   partition: "contiguous" # how Google products are split into stores: contiguous | category
+  graph_features: "client" # client: each store builds its own graph | global: old shared graph
   num_rounds: 5
   local_epochs: 3
   learning_rate: 0.001

@@ -10,6 +10,7 @@ from federated.client_data import (
     build_client_data,
     check_isolation,
 )
+from graph.client_graph_features import NUM_CLIENT_GRAPH_FEATURES
 from preprocessing.ownership import REFERENCE_OWNER, add_ownership
 
 
@@ -51,7 +52,25 @@ def test_embedding_rows_follow_the_local_product_order(store_1, owned):
 
     assert list(store_1.text[:, 0]) == expected
     assert list(store_1.image[:, 0]) == expected
-    assert list(store_1.graph[:, 0]) == expected
+
+
+def test_client_graph_features_have_one_row_per_visible_product(store_1):
+    assert store_1.graph.shape == (store_1.num_products, NUM_CLIENT_GRAPH_FEATURES)
+
+
+def test_global_graph_source_slices_the_global_graph_rows(owned, tiny_embeddings):
+    products, pairs = owned
+    client = build_client_data("store_1", products, pairs, tiny_embeddings, graph_source="global")
+
+    global_row = {pid: i for i, pid in enumerate(products["product_id"])}
+    expected = [global_row[pid] for pid in client.products["product_id"]]
+    assert list(client.graph[:, 0]) == expected
+
+
+def test_unknown_graph_source_is_rejected(owned, tiny_embeddings):
+    products, pairs = owned
+    with pytest.raises(ValueError, match="graph_source"):
+        build_client_data("store_1", products, pairs, tiny_embeddings, graph_source="shared")
 
 
 # ─── Pairs ────────────────────────────────────────────────────────────────────
