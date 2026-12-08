@@ -5,11 +5,9 @@ Generates and caches text, image, and graph embeddings for all products.
 Run this after prepare_data.py.
 
 Usage:
-    python scripts/generate_embeddings.py                   # reuse valid caches
-    python scripts/generate_embeddings.py --force-rebuild   # always recompute
+    python scripts/generate_embeddings.py
 """
 
-import argparse
 import sys
 import os
 
@@ -20,16 +18,9 @@ from preprocessing.preprocess import load_config, load_processed
 from models.text_encoder import generate_text_embeddings
 from models.image_encoder import generate_image_embeddings
 from graph.product_graph import generate_graph_embeddings
-from utils.reproducibility import use_utf8_output
 
 
-def main(force_rebuild: bool = False):
-    """
-    Generate all embeddings. A cache is reused only if it matches the current
-    product table (preprocessing/alignment.py); force_rebuild=True always
-    recomputes.
-    """
-    use_utf8_output()
+def main():
     print("=" * 60)
     print("Step 2: Generating Embeddings")
     print("=" * 60)
@@ -43,21 +34,21 @@ def main(force_rebuild: bool = False):
     print(f"\n{'─'*40}")
     print("Generating Text Embeddings (SBERT)")
     print(f"{'─'*40}")
-    text_emb = generate_text_embeddings(products_df, config, force=force_rebuild)
+    text_emb = generate_text_embeddings(products_df, config)
     print(f"Text embeddings shape: {text_emb.shape}")
 
     # --- Image Embeddings ---
     print(f"\n{'─'*40}")
     print("Generating Image Embeddings (CLIP)")
     print(f"{'─'*40}")
-    image_emb = generate_image_embeddings(products_df, config, force=force_rebuild)
+    image_emb = generate_image_embeddings(products_df, config)
     print(f"Image embeddings shape: {image_emb.shape}")
 
     # --- Graph Embeddings ---
     print(f"\n{'─'*40}")
     print("Generating Graph Embeddings")
     print(f"{'─'*40}")
-    graph_emb = generate_graph_embeddings(products_df, config, force=force_rebuild)
+    graph_emb = generate_graph_embeddings(products_df, config)
     print(f"Graph embeddings shape: {graph_emb.shape}")
 
     print(f"\n{'='*60}")
@@ -66,7 +57,4 @@ def main(force_rebuild: bool = False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--force-rebuild", action="store_true",
-                        help="recompute embeddings even if a valid cache exists")
-    main(force_rebuild=parser.parse_args().force_rebuild)
+    main()

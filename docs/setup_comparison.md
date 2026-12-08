@@ -37,29 +37,6 @@ Writes `artifacts/results/setup_comparison.csv` (summary) and
 
 ## Results
 
-### Current model (pair features, cutoff tuned on validation)
-
-Real data, 3 stores (contiguous), 5 rounds × 3 local epochs, seeds 0/1/2,
-after changes 6–10:
-
-| Setup | F1 per seed | F1 mean ± std | Precision | Recall | ROC-AUC | PR-AUC |
-|---|---|---|---|---|---|---|
-| `centralised` | 0.656 / 0.700 / 0.676 | 0.677 ± 0.022 | 0.647 | 0.711 | 0.948 | 0.711 |
-| `local_only` | 0.593 / 0.617 / 0.583 | **0.598** ± 0.018 | 0.568 | 0.632 | 0.915 | 0.623 |
-| `fedavg_random` | 0.679 / 0.659 / 0.642 | 0.660 ± 0.019 | 0.589 | 0.752 | 0.949 | 0.693 |
-| `fedavg_owner` | 0.695 / 0.673 / 0.675 | **0.681** ± 0.012 | 0.610 | 0.772 | 0.951 | 0.709 |
-
-The same story as before, with every setup about 6 points higher:
-
-- **Federation pays off:** +8.3 F1 points over training alone (0.681 vs 0.598).
-- **No accuracy is lost to federation:** owner-split FedAvg is level with
-  centralised training (0.681 vs 0.677, well inside the seed spread), and
-  PR-AUC is the same (0.709 vs 0.711).
-- The pair features helped every setup, including local-only (+5.8), so the
-  gain does not depend on federation.
-
-### Original model (before changes 6–10, fixed 0.5 cutoff)
-
 Real data, 3 stores (contiguous), 5 rounds × 3 local epochs, seeds 0/1/2:
 
 | Setup | F1 per seed | F1 mean ± std | Precision | Recall | ROC-AUC |
@@ -69,7 +46,7 @@ Real data, 3 stores (contiguous), 5 rounds × 3 local epochs, seeds 0/1/2:
 | `fedavg_random` | 0.601 / 0.580 / 0.606 | 0.596 ± 0.014 | 0.647 | 0.553 | 0.936 |
 | `fedavg_owner` | 0.634 / 0.627 / 0.589 | **0.617** ± 0.024 | 0.664 | 0.580 | 0.938 |
 
-What it showed:
+What it shows:
 
 - **Federation pays off:** stores gain about 8 F1 points over training alone
   (0.617 vs 0.540).

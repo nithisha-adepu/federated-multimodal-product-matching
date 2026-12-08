@@ -20,7 +20,6 @@ import torch
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.reproducibility import use_utf8_output
 from preprocessing.preprocess import load_config, load_processed
 from preprocessing.alignment import build_index, load_all_embeddings, pairs_to_indices
 from evaluation.metrics import run_modality_comparison
@@ -30,7 +29,6 @@ from models.fusion_model import create_fusion_model
 
 
 def main():
-    use_utf8_output()
     print("=" * 60)
     print("Step 4: Evaluation")
     print("=" * 60)

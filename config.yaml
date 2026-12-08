@@ -2,9 +2,6 @@
 # Federated Multimodal Product Matching - Configuration
 # ==============================================================================
 
-# --- Reproducibility ---
-seed: 42   # seeds Python, NumPy and PyTorch in every script (utils/reproducibility.py)
-
 # --- Dataset ---
 dataset:
   name: "amazon-google"

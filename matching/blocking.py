@@ -106,35 +106,3 @@ def generate_candidate_pairs(
     pairs_list = list(candidate_pairs)
     print(f"[INFO] Generated {len(pairs_list)} candidate pairs from {len(block_index)} blocks")
     return pairs_list
-
-
-# ─── Candidates for one query product (used by the dashboard's Search page) ──
-
-def is_reference_side(platform: str) -> bool:
-    """Amazon is the reference catalog; every other platform is a Google store."""
-    return platform == "amazon"
-
-
-def candidates_for(products_df: pd.DataFrame, query_idx: int, n_tokens: int = 3) -> np.ndarray:
-    """
-    Row numbers of products on the OTHER side (Amazon vs Google) that share
-    at least one blocking key with the query product.
-
-    Only these candidates are scored, instead of every product. If no product
-    shares a key, every product on the other side is returned, so a search
-    never comes back empty just because of blocking.
-    """
-    query = products_df.iloc[query_idx]
-    query_keys = generate_blocking_keys(query, n_tokens)
-
-    query_is_reference = is_reference_side(query["platform"])
-    other_side = products_df["platform"].map(is_reference_side) != query_is_reference
-    other_rows = np.flatnonzero(other_side.to_numpy())
-
-    shares_a_key = [
-        row for row in other_rows
-        if query_keys & generate_blocking_keys(products_df.iloc[row], n_tokens)
-    ]
-    if len(shares_a_key) == 0:
-        return other_rows
-    return np.asarray(shares_a_key, dtype=np.int64)
