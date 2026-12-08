@@ -14,6 +14,8 @@ from PIL import Image
 from typing import Optional
 from tqdm import tqdm
 
+from preprocessing.alignment import is_cache_valid, load_embeddings, save_embeddings
+
 
 class ImageEncoder:
     """Encodes product images (or text proxies) into dense embeddings using CLIP."""
@@ -135,16 +137,11 @@ def generate_image_embeddings(
         numpy array of image embeddings
     """
     cache_dir = config["artifacts"]["embeddings_dir"]
-    os.makedirs(cache_dir, exist_ok=True)
-    cache_path = os.path.join(cache_dir, "image_embeddings.npy")
 
-    # Check cache
-    if os.path.exists(cache_path) and not force:
-        print(f"[INFO] Loading cached image embeddings from {cache_path}")
-        embeddings = np.load(cache_path)
-        if len(embeddings) == len(products_df):
-            return embeddings
-        print(f"[WARNING] Cache size mismatch ({len(embeddings)} vs {len(products_df)}). Regenerating.")
+    # Reuse the cache only if its stored product IDs match products_df
+    if not force and is_cache_valid(cache_dir, "image", products_df):
+        print(f"[INFO] Loading cached image embeddings from {cache_dir}")
+        return load_embeddings(cache_dir, "image", products_df)
 
     # Initialize encoder
     model_name = config["models"]["image_encoder"]["name"]
@@ -174,8 +171,8 @@ def generate_image_embeddings(
         texts = products_df["title"].fillna("product").tolist()
         embeddings = encoder.encode_texts_as_visual_proxy(texts)
 
-    # Save cache
-    np.save(cache_path, embeddings)
-    print(f"[INFO] Saved image embeddings to {cache_path} (shape: {embeddings.shape})")
+    # Save cache together with the product ID of every row
+    save_embeddings(cache_dir, "image", embeddings, products_df["product_id"])
+    print(f"[INFO] Saved image embeddings to {cache_dir} (shape: {embeddings.shape})")
 
     return embeddings

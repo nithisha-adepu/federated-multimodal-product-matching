@@ -26,6 +26,7 @@ from plotly.subplots import make_subplots
 import networkx as nx
 
 from preprocessing.preprocess import load_config, load_processed
+from preprocessing.alignment import AlignmentError, build_index, load_all_embeddings
 from matching.matcher import ProductMatcher, cosine_similarity
 from graph.product_graph import ProductGraph
 
@@ -135,15 +136,13 @@ def load_all_data():
         st.error("❌ Processed data not found. Run `python scripts/prepare_data.py` first.")
         st.stop()
 
-    emb_dir = config["artifacts"]["embeddings_dir"]
-    embeddings = {}
-
     try:
-        embeddings["text"] = np.load(os.path.join(emb_dir, "text_embeddings.npy"))
-        embeddings["image"] = np.load(os.path.join(emb_dir, "image_embeddings.npy"))
-        embeddings["graph"] = np.load(os.path.join(emb_dir, "graph_embeddings.npy"))
+        embeddings = load_all_embeddings(config, products_df)
     except FileNotFoundError:
         st.error("❌ Embeddings not found. Run `python scripts/generate_embeddings.py` first.")
+        st.stop()
+    except AlignmentError as err:
+        st.error(f"❌ Embeddings don't match the product table: {err}")
         st.stop()
 
     # Load training history if available
@@ -182,8 +181,8 @@ matcher = ProductMatcher(
     threshold=config["matching"]["threshold"],
 )
 
-# Create product ID to index mapping
-pid_to_idx = {pid: idx for idx, pid in enumerate(products_df["product_id"])}
+# Create product ID to index mapping (fails on duplicate IDs)
+pid_to_idx = build_index(products_df)
 
 
 # ─── Sidebar ──────────────────────────────────────────────────────────────────

@@ -16,6 +16,8 @@ import networkx as nx
 from typing import Dict, List, Tuple
 from collections import defaultdict
 
+from preprocessing.alignment import is_cache_valid, load_embeddings, save_embeddings
+
 
 class ProductGraph:
     """Constructs and manages a product relationship graph."""
@@ -280,24 +282,19 @@ def generate_graph_embeddings(
         numpy array of graph features (n_products, feature_dim)
     """
     cache_dir = config["artifacts"]["embeddings_dir"]
-    os.makedirs(cache_dir, exist_ok=True)
-    cache_path = os.path.join(cache_dir, "graph_embeddings.npy")
 
-    # Check cache
-    if os.path.exists(cache_path) and not force:
-        print(f"[INFO] Loading cached graph embeddings from {cache_path}")
-        embeddings = np.load(cache_path)
-        if len(embeddings) == len(products_df):
-            return embeddings
-        print(f"[WARNING] Cache size mismatch. Regenerating.")
+    # Reuse the cache only if its stored product IDs match products_df
+    if not force and is_cache_valid(cache_dir, "graph", products_df):
+        print(f"[INFO] Loading cached graph embeddings from {cache_dir}")
+        return load_embeddings(cache_dir, "graph", products_df)
 
     # Build graph and extract features
     graph = ProductGraph()
     graph.build_from_products(products_df)
     embeddings = graph.get_all_product_features(products_df)
 
-    # Save cache
-    np.save(cache_path, embeddings)
-    print(f"[INFO] Saved graph embeddings to {cache_path} (shape: {embeddings.shape})")
+    # Save cache together with the product ID of every row
+    save_embeddings(cache_dir, "graph", embeddings, products_df["product_id"])
+    print(f"[INFO] Saved graph embeddings to {cache_dir} (shape: {embeddings.shape})")
 
     return embeddings
