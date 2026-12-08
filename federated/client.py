@@ -37,6 +37,7 @@ class FederatedClient:
         pair_labels: np.ndarray,
         learning_rate: float = 0.001,
         batch_size: int = 32,
+        fedprox_mu: float = 0.0,
     ):
         """
         Args:
@@ -50,11 +51,14 @@ class FederatedClient:
             pair_labels: Labels (0/1) for pairs
             learning_rate: Learning rate for local training
             batch_size: Batch size for local training
+            fedprox_mu: FedProx strength. 0 = plain FedAvg. Above 0, local
+                        training is pulled back towards the global model.
         """
         self.client_id = client_id
         self.platform = platform
         self.learning_rate = learning_rate
         self.batch_size = batch_size
+        self.fedprox_mu = fedprox_mu
 
         # Store embeddings as tensors
         self.text_embeddings = torch.tensor(text_embeddings, dtype=torch.float32)
@@ -92,6 +96,9 @@ class FederatedClient:
         local_model = copy.deepcopy(model)
         local_model.train()
 
+        # Frozen copy of the global weights, used by the FedProx term
+        global_weights = [p.detach().clone() for p in model.parameters()]
+
         optimizer = optim.Adam(local_model.parameters(), lr=self.learning_rate)
         criterion = nn.BCEWithLogitsLoss()
 
@@ -123,6 +130,8 @@ class FederatedClient:
                 optimizer.zero_grad()
                 logits = local_model(text_a, image_a, graph_a, text_b, image_b, graph_b)
                 loss = criterion(logits, labels)
+                if self.fedprox_mu > 0:
+                    loss = loss + proximal_term(local_model, global_weights, self.fedprox_mu)
 
                 # Backward pass
                 loss.backward()
@@ -135,7 +144,13 @@ class FederatedClient:
         return local_model.state_dict(), avg_loss
 
     @classmethod
-    def from_client_data(cls, data, learning_rate: float = 0.001, batch_size: int = 32):
+    def from_client_data(
+        cls,
+        data,
+        learning_rate: float = 0.001,
+        batch_size: int = 32,
+        fedprox_mu: float = 0.0,
+    ):
         """
         Create a client from a ClientData (federated/client_data.py).
 
@@ -154,6 +169,7 @@ class FederatedClient:
             pair_labels=train.labels,
             learning_rate=learning_rate,
             batch_size=batch_size,
+            fedprox_mu=fedprox_mu,
         )
 
     def __repr__(self):
@@ -161,3 +177,18 @@ class FederatedClient:
             f"FederatedClient(id={self.client_id}, platform={self.platform}, "
             f"products={self.n_products}, pairs={self.n_pairs})"
         )
+
+
+def proximal_term(local_model: nn.Module, global_weights: list, mu: float) -> torch.Tensor:
+    """
+    FedProx penalty: (mu / 2) * squared distance between local and global weights.
+
+    Adding it to the loss stops a client drifting too far from the global
+    model during local training, which helps when stores hold very different
+    data (non-IID).
+    """
+    distance = sum(
+        ((local - start) ** 2).sum()
+        for local, start in zip(local_model.parameters(), global_weights)
+    )
+    return (mu / 2) * distance
