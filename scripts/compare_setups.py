@@ -20,12 +20,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from evaluation.setups import SETUPS, run_setup, single_client_with_all_data
 from federated.setup import build_federated_clients
 from preprocessing.alignment import load_all_embeddings
-from utils.reproducibility import use_utf8_output
 from preprocessing.preprocess import load_config, load_processed
 
 
 def main():
-    use_utf8_output()
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     args = parser.parse_args()

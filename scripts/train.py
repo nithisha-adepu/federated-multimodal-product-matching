@@ -9,17 +9,14 @@ from federated.client import FederatedClient
 from federated.server import FederatedServer
 from federated.setup import build_federated_clients, client_settings
 from evaluation.federated_eval import evaluate_on_clients
-from utils.reproducibility import seed_from_config, set_seed, use_utf8_output
 
 
 def main():
-    use_utf8_output()
     print("=" * 60)
     print("Step 3: Federated Training")
     print("=" * 60)
 
     config = load_config()
-    set_seed(seed_from_config(config))   # same config → same model
     products_df, pairs_df = load_processed(config)
 
     # Load embeddings (row order verified against products.csv)

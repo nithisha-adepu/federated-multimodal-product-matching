@@ -14,12 +14,10 @@ import os
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.reproducibility import use_utf8_output
 from preprocessing.preprocess import load_config, preprocess_pipeline
 
 
 def main():
-    use_utf8_output()
     print("=" * 60)
     print("Step 1: Preparing Data")
     print("=" * 60)

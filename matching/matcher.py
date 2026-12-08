@@ -1,12 +1,12 @@
 """
 Product Matching Engine.
 
-Cosine similarity per modality and a weighted overall score. This is the
-model-free baseline; the trained model is used through
-matching/model_scorer.py.
+Provides similarity computation across modalities and match prediction
+using cosine similarity and the trained fusion model.
 """
 
 import numpy as np
+import torch
 from typing import Dict, List, Tuple, Optional
 
 
@@ -56,6 +56,7 @@ class ProductMatcher:
         image_weight: float = 0.3,
         graph_weight: float = 0.2,
         threshold: float = 0.80,
+        fusion_model=None,
     ):
         """
         Args:
@@ -66,6 +67,7 @@ class ProductMatcher:
             image_weight: Weight for image similarity
             graph_weight: Weight for graph similarity
             threshold: Match/no-match threshold
+            fusion_model: Optional trained fusion model for neural matching
         """
         self.text_embeddings = text_embeddings
         self.image_embeddings = image_embeddings
@@ -74,6 +76,7 @@ class ProductMatcher:
         self.image_weight = image_weight
         self.graph_weight = graph_weight
         self.threshold = threshold
+        self.fusion_model = fusion_model
 
     def compute_similarity(self, idx_a: int, idx_b: int) -> Dict[str, float]:
         """
@@ -181,3 +184,28 @@ class ProductMatcher:
         # Sort by overall similarity descending
         results.sort(key=lambda x: x["overall_similarity"], reverse=True)
         return results[:top_k]
+
+    def predict_with_model(
+        self, idx_a: int, idx_b: int
+    ) -> Optional[float]:
+        """
+        Use the trained fusion model to predict match probability.
+
+        Returns None if no model is loaded.
+        """
+        if self.fusion_model is None:
+            return None
+
+        self.fusion_model.eval()
+        with torch.no_grad():
+            text_a = torch.tensor(self.text_embeddings[idx_a]).unsqueeze(0)
+            image_a = torch.tensor(self.image_embeddings[idx_a]).unsqueeze(0)
+            graph_a = torch.tensor(self.graph_embeddings[idx_a]).unsqueeze(0)
+            text_b = torch.tensor(self.text_embeddings[idx_b]).unsqueeze(0)
+            image_b = torch.tensor(self.image_embeddings[idx_b]).unsqueeze(0)
+            graph_b = torch.tensor(self.graph_embeddings[idx_b]).unsqueeze(0)
+
+            logits = self.fusion_model(text_a, image_a, graph_a, text_b, image_b, graph_b)
+            prob = torch.sigmoid(logits).item()
+
+        return prob
