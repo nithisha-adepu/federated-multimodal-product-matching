@@ -2,6 +2,9 @@
 # Federated Multimodal Product Matching - Configuration
 # ==============================================================================
 
+# --- Reproducibility ---
+seed: 42   # seeds Python, NumPy and PyTorch in every script (utils/reproducibility.py)
+
 # --- Dataset ---
 dataset:
   name: "amazon-google"
@@ -20,14 +23,19 @@ models:
     pretrained: "openai"
     embedding_dim: 512
   graph_encoder:
-    feature_dim: 8  # Number of graph features per product
+    feature_dim: 5  # graph features per product the model takes: 5 for per-client
+                    # features (graph_features: client), 8 for the old global ones
   common_dim: 128   # Shared projection dimension for all modalities
+  pair_features: true  # add structured pair features (versions, price, brand) to the matching head
 
 # --- Fusion ---
 fusion:
+  method: "fixed"        # fixed: the weights below | gated: learned per product
   text_weight: 0.5
   image_weight: 0.3
   graph_weight: 0.2
+  use_image: true        # false drops the CLIP "image" signal (CLIP on title text here)
+  modality_dropout: 0.0  # chance of hiding each signal of a pair while training
 
 # --- Matching ---
 matching:
@@ -43,6 +51,9 @@ blocking:
 federated:
   num_clients: 3          # number of Google stores; Amazon is the shared reference catalog
   partition: "contiguous" # how Google products are split into stores: contiguous | category
+  graph_features: "client" # client: each store builds its own graph | global: old shared graph
+  fedprox_mu: 0.0          # FedProx strength; 0 = plain FedAvg
+  balance_classes: false   # true: weight matching pairs by each client's non-match/match ratio
   num_rounds: 5
   local_epochs: 3
   learning_rate: 0.001

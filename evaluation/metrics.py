@@ -1,7 +1,7 @@
 """
 Evaluation Metrics module.
 
-Computes accuracy, precision, recall, F1-score, and ROC-AUC
+Computes accuracy, precision, recall, F1-score, ROC-AUC and PR-AUC
 for product matching predictions. Also supports modality comparison
 (text-only, image-only, text+image, text+image+graph).
 """
@@ -17,6 +17,7 @@ from sklearn.metrics import (
     recall_score,
     f1_score,
     roc_auc_score,
+    average_precision_score,
     classification_report,
 )
 
@@ -32,10 +33,13 @@ def compute_metrics(
     Args:
         y_true: Ground truth labels (0/1)
         y_pred: Predicted labels (0/1)
-        y_prob: Optional predicted probabilities for ROC-AUC
+        y_prob: Optional predicted probabilities for ROC-AUC and PR-AUC
 
     Returns:
-        Dict with accuracy, precision, recall, f1, roc_auc
+        Dict with accuracy, precision, recall, f1, roc_auc, pr_auc.
+        PR-AUC (average precision) only looks at how well matches are ranked,
+        so unlike ROC-AUC it is not flattered by the many easy non-matches.
+        A model that guesses at random scores the share of matches (~0.1).
     """
     metrics = {
         "accuracy": accuracy_score(y_true, y_pred),
@@ -49,8 +53,10 @@ def compute_metrics(
             metrics["roc_auc"] = roc_auc_score(y_true, y_prob)
         except ValueError:
             metrics["roc_auc"] = 0.0
+        metrics["pr_auc"] = average_precision_score(y_true, y_prob)
     else:
         metrics["roc_auc"] = 0.0
+        metrics["pr_auc"] = 0.0
 
     return metrics
 

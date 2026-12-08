@@ -1,13 +1,18 @@
 """
 Streamlit Dashboard for Federated Multimodal Product Matching.
 
-Six sections:
+Seven sections:
 1. Overview - Project stats and performance
-2. Product Matching - Compare two products
-3. Search Matches - Find top-K matches for a product
-4. Federated Learning - Client stats and training curves
-5. Evaluation - Metrics and modality comparison
+   Federated Demo - What each store holds, a live FedAvg round, private matching
+2. Product Matching - Compare two products with the trained model
+3. Search Matches - Blocking finds candidates, the trained model ranks them
+4. Federated Learning - Per-store data, losses and test metrics
+5. Evaluation - Metrics, modality comparison and setup comparison
 6. Product Linkage Graph - Interactive graph visualization
+
+Matching uses the trained federated model (matching/model_scorer.py). If no
+usable model exists, it falls back to cosine similarity (matching/matcher.py).
+See docs/dashboard.md.
 """
 
 import sys
@@ -27,8 +32,12 @@ import networkx as nx
 
 from preprocessing.preprocess import load_config, load_processed
 from preprocessing.alignment import AlignmentError, build_index, load_all_embeddings
+from matching.blocking import candidates_for, is_reference_side
 from matching.matcher import ProductMatcher, cosine_similarity
+from matching.model_scorer import load_model_scorer
 from graph.product_graph import ProductGraph
+from preprocessing.ownership import add_ownership, ownership_summary
+from app import federated_demo
 
 # ─── Page Config ──────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -167,8 +176,25 @@ def load_all_data():
     return config, products_df, pairs_df, embeddings, history, eval_results, neural_metrics
 
 
+def read_results_csv(name):
+    """A CSV from artifacts/results, or None if that script has not run yet."""
+    path = os.path.join(config["artifacts"]["results_dir"], name)
+    if os.path.exists(path):
+        return pd.read_csv(path)
+    return None
+
+
+@st.cache_resource
+def load_scorer():
+    """The trained model scorer, or (None, reason) to fall back to cosine similarity."""
+    return load_model_scorer(config, products_df, pairs_df, embeddings)
+
+
 # ─── Load data ────────────────────────────────────────────────────────────────
 config, products_df, pairs_df, embeddings, training_history, eval_results, neural_metrics = load_all_data()
+scorer, scorer_problem = load_scorer()
+per_client_results = read_results_csv("neural_metrics_per_client.csv")
+setup_results = read_results_csv("setup_comparison.csv")
 
 # Create matcher
 matcher = ProductMatcher(
@@ -192,6 +218,7 @@ with st.sidebar:
         "Select Section",
         [
             "📊 Overview",
+            "🔐 Federated Demo",
             "🔍 Product Matching",
             "🔎 Search Matches",
             "🌐 Federated Learning",
@@ -206,7 +233,12 @@ with st.sidebar:
     st.markdown(f"**Text weight:** {config['fusion']['text_weight']}")
     st.markdown(f"**Image weight:** {config['fusion']['image_weight']}")
     st.markdown(f"**Graph weight:** {config['fusion']['graph_weight']}")
-    st.markdown(f"**Threshold:** {config['matching']['threshold']}")
+    if scorer is not None:
+        st.markdown(f"**Matching:** trained model")
+        st.markdown(f"**Model cutoff:** {scorer.threshold:.2f} (tuned on validation)")
+    else:
+        st.markdown(f"**Matching:** cosine similarity (no trained model)")
+        st.markdown(f"**Threshold:** {config['matching']['threshold']}")
 
     st.markdown("---")
     st.markdown(
@@ -323,7 +355,15 @@ if page == "📊 Overview":
     """, language="text")
 
     # ─── Current Model Performance ────────────────────────────────────────
-    if eval_results is not None:
+    if neural_metrics:
+        st.markdown("### 📊 Federated Model Performance (test set)")
+        col1, col2, col3, col4, col5 = st.columns(5)
+        col1.metric("Precision", f"{neural_metrics.get('precision', 0):.4f}")
+        col2.metric("Recall", f"{neural_metrics.get('recall', 0):.4f}")
+        col3.metric("F1 Score", f"{neural_metrics.get('f1', 0):.4f}")
+        col4.metric("ROC-AUC", f"{neural_metrics.get('roc_auc', 0):.4f}")
+        col5.metric("PR-AUC", f"{neural_metrics.get('pr_auc', 0):.4f}")
+    elif eval_results is not None:
         st.markdown("### 📊 Current Model Performance")
         best_result = eval_results[eval_results["modality"] == "text_image_graph"]
         if not best_result.empty:
@@ -342,11 +382,20 @@ if page == "📊 Overview":
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# FEDERATED DEMO (app/federated_demo.py)
+# ═══════════════════════════════════════════════════════════════════════════════
+elif page == "🔐 Federated Demo":
+    federated_demo.render(config, products_df, pairs_df, embeddings, scorer)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # SECTION 2: PRODUCT MATCHING
 # ═══════════════════════════════════════════════════════════════════════════════
 elif page == "🔍 Product Matching":
     st.markdown("## 🔍 Product Matching")
-    st.markdown("Compare two products and see per-modality similarity scores.")
+    st.markdown("Compare two products: the trained model decides, per-signal similarities explain.")
+    if scorer is None:
+        st.info(f"Using cosine similarity. {scorer_problem}")
 
     col1, col2 = st.columns(2)
 
@@ -427,12 +476,20 @@ elif page == "🔍 Product Matching":
             st.metric("🎯 Overall Similarity", f"{overall_pct:.1f}%")
             st.progress(max(0, min(1, sim["overall_similarity"])))
 
-        # Match verdict
+        # Match verdict: the trained model if there is one, else cosine similarity
         st.markdown("---")
-        if sim["match"]:
-            st.success(f"✅ **MATCHED** — Confidence: {sim['confidence']:.1f}%")
+        if scorer is not None:
+            probability = scorer.probability(idx_a, idx_b)
+            is_match = scorer.is_match(probability)
+            verdict = f"Model match probability: {probability * 100:.1f}% (cutoff {scorer.threshold * 100:.0f}%)"
         else:
-            st.error(f"❌ **NO MATCH** — Confidence: {sim['confidence']:.1f}%")
+            is_match = sim["match"]
+            verdict = f"Confidence: {sim['confidence']:.1f}%"
+
+        if is_match:
+            st.success(f"✅ **MATCHED** — {verdict}")
+        else:
+            st.error(f"❌ **NO MATCH** — {verdict}")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -440,7 +497,10 @@ elif page == "🔍 Product Matching":
 # ═══════════════════════════════════════════════════════════════════════════════
 elif page == "🔎 Search Matches":
     st.markdown("## 🔎 Search Product Matches")
-    st.markdown("Find top matching products from other platforms.")
+    st.markdown("Blocking picks likely candidates from the other side (Amazon ↔ Google); "
+                "the trained model ranks them.")
+    if scorer is None:
+        st.info(f"Ranking by cosine similarity. {scorer_problem}")
 
     product_labels = [
         f"{row['product_id']} | {row['platform']} | {str(row['title'])[:60]}"
@@ -454,6 +514,9 @@ elif page == "🔎 Search Matches":
     )
 
     top_k = st.slider("Number of matches", 3, 20, 10)
+    use_blocking = st.checkbox(
+        "Use blocking (much faster; keeps about 87% of true matches)", value=True
+    )
 
     if st.button("🔎 Find Matches", type="primary", use_container_width=True):
         query_prod = products_df.iloc[query_idx]
@@ -462,12 +525,27 @@ elif page == "🔎 Search Matches":
 
         st.markdown("---")
 
-        # Get candidates from other platforms
-        other_platforms = products_df[products_df["platform"] != query_prod["platform"]]
-        candidate_indices = other_platforms.index.values
+        # Candidates: products on the other side, narrowed by blocking if switched on
+        if use_blocking:
+            candidate_indices = candidates_for(
+                products_df, query_idx, n_tokens=config["blocking"]["n_tokens"]
+            )
+        else:
+            query_is_reference = is_reference_side(query_prod["platform"])
+            other_side = products_df["platform"].map(is_reference_side) != query_is_reference
+            candidate_indices = np.flatnonzero(other_side.to_numpy())
+        st.caption(f"Scoring {len(candidate_indices):,} candidates")
 
-        # Find top matches
-        matches = matcher.find_top_matches(query_idx, candidate_indices, top_k=top_k)
+        # Rank them: by model probability if there is a model, else by cosine similarity
+        matches = matcher.find_top_matches(query_idx, candidate_indices, top_k=len(candidate_indices))
+        if scorer is not None:
+            candidates = [m["candidate_index"] for m in matches]
+            probabilities = scorer.probabilities([query_idx] * len(candidates), candidates)
+            for match, probability in zip(matches, probabilities):
+                match["overall_similarity"] = float(probability)
+                match["match"] = scorer.is_match(probability)
+            matches.sort(key=lambda m: m["overall_similarity"], reverse=True)
+        matches = matches[:top_k]
 
         if matches:
             for rank, match in enumerate(matches, 1):
@@ -482,7 +560,7 @@ elif page == "🔎 Search Matches":
                     with col1:
                         st.markdown(f"### #{rank}")
                     with col2:
-                        st.markdown(f"**{cand['title']}**")
+                        st.markdown(f"**{str(cand['title']).strip()}**")
                         st.markdown(f"Platform: `{cand['platform']}` | Brand: {cand['brand']} | Category: {cand['category']}")
                     with col3:
                         st.metric("Confidence", f"{confidence:.1f}%")
@@ -525,18 +603,40 @@ elif page == "🌐 Federated Learning":
         """)
     else:
         # ─── Client Information ───────────────────────────────────────────
+        # One client per Google store; Amazon is the shared reference catalog.
         st.markdown("### Federated Clients")
+        owned_products, owned_pairs = add_ownership(
+            products_df, pairs_df,
+            num_stores=config["federated"]["num_clients"],
+            strategy=config["federated"].get("partition", "contiguous"),
+        )
+        st.dataframe(ownership_summary(owned_products, owned_pairs),
+                     use_container_width=True, hide_index=True)
 
-        platforms = products_df["platform"].unique()
-        cols = st.columns(len(platforms))
+        rounds_with_losses = [r for r in training_history.get("rounds", []) if r.get("client_losses")]
+        if rounds_with_losses:
+            st.markdown("### Local Training Loss per Store")
+            fig = go.Figure()
+            for client_id in rounds_with_losses[0]["client_losses"]:
+                fig.add_trace(go.Scatter(
+                    x=[r["round"] for r in rounds_with_losses],
+                    y=[r["client_losses"][client_id] for r in rounds_with_losses],
+                    mode="lines+markers",
+                    name=client_id,
+                ))
+            fig.update_layout(
+                xaxis_title="Federated Round",
+                yaxis_title="Loss",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font_color="#ccd6f6",
+                height=350,
+            )
+            st.plotly_chart(fig, use_container_width=True)
 
-        for i, platform in enumerate(platforms):
-            n_prods = len(products_df[products_df["platform"] == platform])
-            with cols[i]:
-                platform_name = platform.replace("_", " ").title()
-                st.markdown(f"#### 🏪 {platform_name}")
-                st.metric("Products", f"{n_prods:,}")
-                st.success("✅ Local Training Complete")
+        if per_client_results is not None:
+            st.markdown("### Test Metrics per Store")
+            st.dataframe(per_client_results, use_container_width=True, hide_index=True)
 
         st.markdown("---")
 
@@ -704,17 +804,20 @@ elif page == "📈 Evaluation":
             st.markdown("---")
             st.markdown("### 🧠 Neural Fusion Model (Federated)")
 
-            col1, col2, col3, col4, col5 = st.columns(5)
-            with col1:
-                st.metric("Accuracy", f"{neural_metrics.get('accuracy', 0):.4f}")
-            with col2:
-                st.metric("Precision", f"{neural_metrics.get('precision', 0):.4f}")
-            with col3:
-                st.metric("Recall", f"{neural_metrics.get('recall', 0):.4f}")
-            with col4:
-                st.metric("F1 Score", f"{neural_metrics.get('f1', 0):.4f}")
-            with col5:
-                st.metric("ROC-AUC", f"{neural_metrics.get('roc_auc', 0):.4f}")
+            col1, col2, col3, col4, col5, col6 = st.columns(6)
+            col1.metric("Precision", f"{neural_metrics.get('precision', 0):.4f}")
+            col2.metric("Recall", f"{neural_metrics.get('recall', 0):.4f}")
+            col3.metric("F1 Score", f"{neural_metrics.get('f1', 0):.4f}")
+            col4.metric("ROC-AUC", f"{neural_metrics.get('roc_auc', 0):.4f}")
+            col5.metric("PR-AUC", f"{neural_metrics.get('pr_auc', 0):.4f}")
+            col6.metric("Cutoff", f"{neural_metrics.get('threshold', 0.5):.2f}")
+
+        # ─── Setup Comparison ─────────────────────────────────────────────
+        if setup_results is not None:
+            st.markdown("---")
+            st.markdown("### ⚖️ Federated vs Centralised vs Local-only")
+            st.caption("Test metrics, mean over seeds (scripts/compare_setups.py)")
+            st.dataframe(setup_results, use_container_width=True, hide_index=True)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
