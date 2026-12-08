@@ -7,6 +7,7 @@ what a module is for, how it works, and how to use it.
 |---|---|---|
 | [alignment.md](alignment.md) | `preprocessing/alignment.py` | Keeping products, embedding rows and pair labels in step |
 | [data_ownership.md](data_ownership.md) | `preprocessing/ownership.py` | Which client owns each product and pair (shared reference catalog) |
+| [client_isolation.md](client_isolation.md) | `federated/client_data.py`, `federated/setup.py`, `evaluation/federated_eval.py` | What each client may hold, how its data is cut out and checked, per-client evaluation |
 | [testing.md](testing.md) | `tests/` | How to run the tests and what each suite checks |
 
 ## Pipeline at a glance
