@@ -23,3 +23,6 @@ pyyaml>=6.0
 # Utilities
 tqdm>=4.60
 requests>=2.31
+
+# Testing
+pytest>=8.0
