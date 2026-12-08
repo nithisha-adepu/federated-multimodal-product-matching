@@ -20,7 +20,6 @@ import dataclasses
 import io
 
 import numpy as np
-import torch
 
 from evaluation.federated_eval import predict_probabilities, tune_then_test, tune_threshold_on_clients
 from evaluation.metrics import compute_metrics
@@ -29,6 +28,7 @@ from federated.client_data import build_client_data
 from federated.server import FederatedServer
 from federated.setup import client_settings
 from preprocessing.ownership import REFERENCE_OWNER
+from utils.reproducibility import set_seed
 
 SETUPS = ("centralised", "local_only", "fedavg_random", "fedavg_owner")
 
@@ -37,8 +37,7 @@ SETUPS = ("centralised", "local_only", "fedavg_random", "fedavg_owner")
 
 def train_model(config, client_data_list, seed):
     """Train one global model with FedAvg over the given clients (quietly)."""
-    np.random.seed(seed)
-    torch.manual_seed(seed)
+    set_seed(seed)
 
     server = FederatedServer(config)
     for data in client_data_list:

@@ -46,3 +46,24 @@ def test_every_dashboard_page_renders(app):
         if problems:
             failures[page] = problems
     assert failures == {}
+
+
+def _go_to(app, page_start):
+    page = next(option for option in app.sidebar.radio[0].options if page_start in option)
+    app.sidebar.radio[0].set_value(page).run()
+
+
+def test_compare_products_gives_a_verdict(app):
+    _go_to(app, "Product Matching")
+    app.button[0].click().run()
+    # A "NO MATCH" verdict is shown with st.error, so only exceptions count as failures here
+    assert [e.value for e in app.exception] == []
+    verdicts = [e.value for e in app.success] + [e.value for e in app.error]
+    assert any("MATCH" in v for v in verdicts)
+
+
+def test_search_returns_ranked_matches(app):
+    _go_to(app, "Search Matches")
+    app.button[0].click().run()
+    assert [e.value for e in app.exception] == []
+    assert any("candidates" in c.value for c in app.caption)
